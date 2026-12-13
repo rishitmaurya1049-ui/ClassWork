@@ -13,6 +13,7 @@ for (const file of ['index.html', 'styles.css', 'app.js']) {
   await writeFile(`dist/${file}`, await readFile(file));
 }
 const configured = Object.values(config).every(Boolean);
+if (!configured) console.warn('WARNING: Firebase is NOT connected. Missing values:', Object.keys(config).filter((key) => !config[key]).join(', '));
 await writeFile('dist/firebase-config.js', `window.CLASSWORK_FIREBASE_CONFIG = ${JSON.stringify(configured ? config : null)};\n`);
 const htmlPath = 'dist/index.html';
 let html = await readFile(htmlPath, 'utf8');

@@ -328,6 +328,7 @@ async function initialize() {
   $('#avatarInitial').textContent = state.rollNumber ? state.rollNumber.slice(-1) : 'C';
   $('#currentRoll').textContent = state.rollNumber || 'Not signed in';
   if (!FIREBASE_CONFIG) {
+    $('.footer-note').textContent = 'Not connected to Firebase. Posts are saved in this browser only.';
     try { state.items = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || sampleItems; state.notices = JSON.parse(localStorage.getItem(NOTICE_KEY) || '[]'); } catch { state.items = sampleItems; state.notices = []; }
     const archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]').filter((entry) => entry.deleteAfter > Date.now());
     localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));

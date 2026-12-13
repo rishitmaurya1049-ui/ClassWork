@@ -1,1 +1,0 @@
-window.CLASSWORK_FIREBASE_CONFIG = null;
