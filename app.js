@@ -46,18 +46,20 @@ function formatMeta(item) {
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 }
+function upcomingItems() { return state.items.filter((item) => item.date >= localDate()); }
 function updateSummary() {
+  const upcoming = upcomingItems();
   const today = parseDate(localDate());
   const weekEnd = new Date(today); weekEnd.setDate(today.getDate() + 7);
-  const dueThisWeek = state.items.filter((item) => { const d = parseDate(item.date); return d >= today && d < weekEnd; }).length;
+  const dueThisWeek = upcoming.filter((item) => { const d = parseDate(item.date); return d >= today && d < weekEnd; }).length;
   $('#weekCount').innerHTML = `${dueThisWeek} <span>deadline${dueThisWeek === 1 ? '' : 's'}</span>`;
   $('#weekSub').textContent = dueThisWeek ? 'On your radar this week' : 'You’re all caught up';
-  $('#itemCount').textContent = state.board === 'deadlines' ? state.items.length : state.notices.length;
-  $('#allTabCount').textContent = state.items.length;
+  $('#itemCount').textContent = state.board === 'deadlines' ? upcoming.length : state.notices.length;
+  $('#allTabCount').textContent = upcoming.length;
   $('#noticeCount').textContent = state.notices.length;
   document.querySelectorAll('.tab[data-filter]').forEach((tab) => {
     const filter = tab.dataset.filter;
-    const count = filter === 'all' ? state.items.length : state.items.filter((item) => item.type === filter).length;
+    const count = filter === 'all' ? upcoming.length : upcoming.filter((item) => item.type === filter).length;
     if (filter !== 'all') tab.querySelector('.tab-count').textContent = count;
   });
 }
@@ -66,7 +68,7 @@ function render() {
   if (state.board === 'notices') return renderNotices();
   $('#deadlinePanel').classList.remove('hidden');
   $('#noticePanel').classList.add('hidden');
-  const items = state.items.filter((item) => state.filter === 'all' || item.type === state.filter).slice().sort((a, b) => (a.date.localeCompare(b.date) || a.title.localeCompare(b.title)) * (state.descending ? -1 : 1));
+  const items = upcomingItems().filter((item) => state.filter === 'all' || item.type === state.filter).slice().sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   if (!items.length) {
     const copy = state.db && !state.authUser ? 'Sign in with Google (top right) to see your class board.' : state.filter === 'all' ? 'Add a deadline and your class will see what’s coming up.' : 'There’s nothing here yet. Add one when it comes up.';
     listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">Nothing on the board yet.</div><div class="empty-copy">${copy}</div></div>`;
@@ -84,7 +86,7 @@ function render() {
   listEl.querySelectorAll('.deadline').forEach((el) => {
     const open = () => {
       const item = state.items.find((entry) => entry.id === el.dataset.id);
-      if (state.db && (!state.authUser || item?.userId !== state.authUser.uid)) { showToast('Only the person who added this deadline can edit or delete it'); return; }
+      if (state.db && (!state.authUser || (!state.isAdmin && item?.userId !== state.authUser.uid))) { showToast('Only the person who added this deadline can edit or delete it'); return; }
       openDialog(el.dataset.id);
     };
     el.addEventListener('click', open);
@@ -99,7 +101,7 @@ function renderNotices() {
   $('#noticeList').querySelectorAll('.notice-card').forEach((el) => {
     const open = () => {
       const notice = state.notices.find((entry) => entry.id === el.dataset.noticeId);
-      if (state.db && (!state.authUser || notice?.userId !== state.authUser.uid)) { showToast('Only the person who posted this notice can edit or delete it'); return; }
+      if (state.db && (!state.authUser || (!state.isAdmin && notice?.userId !== state.authUser.uid))) { showToast('Only the person who posted this notice can edit or delete it'); return; }
       openNoticeDialog(el.dataset.noticeId);
     };
     el.addEventListener('click', open);
@@ -142,6 +144,7 @@ function openDialog(id = null) {
     $('#dateInput').value = localDate();
     form.elements.type.value = 'submission';
   }
+  $('#dateInput').min = localDate();
   dialog.showModal();
   setTimeout(() => $('#titleInput').focus(), 50);
 }
@@ -151,6 +154,8 @@ form.addEventListener('submit', async (event) => {
   const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
   const id = state.editingId || crypto.randomUUID();
   const item = { id, title: $('#titleInput').value.trim(), subject: $('#subjectInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
+  const original = state.items.find((entry) => entry.id === id);
+  if (original) Object.assign(item, { userId: original.userId ?? null, rollNumber: original.rollNumber || '', name: original.name || '' });
   try {
     await persist(item);
     const index = state.items.findIndex((entry) => entry.id === id);
@@ -190,7 +195,6 @@ document.querySelectorAll('.tab[data-filter]').forEach((tab) => tab.addEventList
   document.querySelectorAll('.tab[data-filter]').forEach((button) => { const active = button === tab; button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active)); });
   render();
 }));
-$('#sortBtn').addEventListener('click', () => { state.descending = !state.descending; $('#sortBtn').innerHTML = `${state.descending ? 'Latest first' : 'Soonest first'} <span>↕</span>`; render(); });
 function openProfile() {
   $('#nameInput').value = state.name;
   $('#rollInput').value = state.rollNumber;
@@ -292,6 +296,8 @@ $('#noticeForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const id = state.editingNoticeId || crypto.randomUUID();
   const notice = { id, title: $('#noticeTitleInput').value.trim(), body: $('#noticeBodyInput').value.trim(), rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
+  const original = state.notices.find((entry) => entry.id === id);
+  if (original) Object.assign(notice, { userId: original.userId ?? null, rollNumber: original.rollNumber || '', name: original.name || '' });
   try {
     if (state.db) await state.firebaseFns.setDoc(state.firebaseFns.doc(state.db, NOTICE_COLLECTION, id), notice);
     const i = state.notices.findIndex((entry) => entry.id === id);
@@ -341,12 +347,15 @@ async function initialize() {
     };
     onAuthStateChanged(state.auth, async (user) => {
       state.authUser = user;
+      state.isAdmin = false;
+      if (!user && !document.querySelector('dialog[open]')) { openProfile(); showToast('Please sign in first'); }
       stopSync.forEach((stop) => stop());
       stopSync = [];
       if (user) startSync(user);
       else { state.items = []; state.notices = []; }
       render();
       if (user) {
+        getDoc(doc(state.db, 'admins', user.uid)).then((entry) => { state.isAdmin = entry.exists(); }).catch((error) => console.warn('Admin check failed', error));
         try {
           const profileDoc = await getDoc(doc(state.db, 'users', user.uid));
           if (profileDoc.exists()) {
@@ -375,4 +384,6 @@ async function initialize() {
     render(); showToast('Firebase couldn’t connect; showing saved deadlines');
   }
 }
+let shownDay = localDate();
+setInterval(() => { if (localDate() !== shownDay) { shownDay = localDate(); render(); } }, 60000);
 initialize();
