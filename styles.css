@@ -42,3 +42,7 @@ button:focus-visible,.deadline:focus-visible,.notice-card:focus-visible{outline:
 .deadline .deadline-title,.deadline .deadline-meta,.deadline .edit-arrow{color:#fff}
 .deadline .calendar-chip{background:#ffffff26;border-color:#ffffff80}
 .deadline .deadline-type{background:#ffffff26;color:#fff}
+.deadline.deadline .calendar-chip .month{color:#fff;font-size:11px;line-height:13px}
+.deadline.deadline .calendar-chip{width:42px;height:44px}
+.deadline.deadline{grid-template-columns:42px minmax(0,1fr) auto 23px}
+@media(max-width:650px){.deadline.deadline{grid-template-columns:42px minmax(0,1fr) auto}}
