@@ -21,3 +21,16 @@
 button:focus-visible,.deadline:focus-visible,.notice-card:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .deadline-title{font-size:14px}.deadline-meta{font-size:12px}.tab{font-size:13px}
 @media(max-width:650px){.deadline-title{font-size:13px}.deadline-meta{font-size:11px}.tab{font-size:11px}.intro-row{flex-direction:column}.week-card{width:100%;margin-top:4px}.tabs{overflow-x:auto}.toolbar{gap:8px}.sort-button{white-space:nowrap}.text-input{font-size:16px}}
+
+/* Stronger colour coding by type */
+.deadline.submission{--type:#2e7d4f;--tint:#e6f3e9}
+.deadline.tutorial{--type:#b85f0a;--tint:#fdefdc}
+.deadline.ise{--type:#b83a2e;--tint:#fbe6e3}
+.deadline,.deadline:hover{margin-bottom:6px;border:0;border-left:6px solid var(--type);border-radius:6px;background:var(--tint)}
+.deadline:hover{filter:brightness(.97)}
+.deadline .calendar-chip{background:var(--type);border-color:var(--type)}
+.deadline .calendar-chip .month,.deadline .calendar-chip .day{color:#fff}
+.deadline .deadline-type{background:var(--type);color:#fff;font-size:11px}
+.deadline .deadline-meta{color:#55564f}
+.tab-dot{width:10px;height:10px}
+.submission-dot{background:#2e7d4f}.tutorial-dot{background:#b85f0a}.ise-dot{background:#b83a2e}
