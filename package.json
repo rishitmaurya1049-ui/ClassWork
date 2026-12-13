@@ -1,0 +1,7 @@
+{
+  "name": "classwork-board",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "firebase-admin": "^13.0.0" }
+}
