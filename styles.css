@@ -34,3 +34,11 @@ button:focus-visible,.deadline:focus-visible,.notice-card:focus-visible{outline:
 .deadline .deadline-meta{color:#55564f}
 .tab-dot{width:10px;height:10px}
 .submission-dot{background:#2e7d4f}.tutorial-dot{background:#b85f0a}.ise-dot{background:#b83a2e}
+
+/* Solid colour cards with white text */
+.deadline.tutorial{--type:#a85507}
+.deadline,.deadline:hover{background:var(--type)}
+.deadline:hover{filter:brightness(1.08)}
+.deadline .deadline-title,.deadline .deadline-meta,.deadline .edit-arrow{color:#fff}
+.deadline .calendar-chip{background:#ffffff26;border-color:#ffffff80}
+.deadline .deadline-type{background:#ffffff26;color:#fff}
