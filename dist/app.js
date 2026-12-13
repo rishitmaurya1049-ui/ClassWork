@@ -7,6 +7,8 @@ const STORAGE_KEY = 'classwork.deadlines.v1';
 const ARCHIVE_KEY = 'classwork.archive.v1';
 const NOTICE_KEY = 'classwork.notices.v1';
 const ROLL_KEY = 'classwork.rollNumber.v1';
+const NAME_KEY = 'classwork.name.v1';
+const PROFILE_KEY = 'classwork.profile.v1';
 const HISTORY_MS = 30 * 24 * 60 * 60 * 1000;
 const sampleItems = [
   { id: 'sample-1', title: 'Chapter 4 problem set', subject: 'Mathematics', date: nextDate(1), type: 'submission', sample: true },
@@ -14,7 +16,9 @@ const sampleItems = [
   { id: 'sample-3', title: 'ISE 1', subject: 'Biology', date: nextDate(4), type: 'ise', sample: true }
 ];
 function nextDate(days) { const d = new Date(); d.setDate(d.getDate() + days); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
-const state = { items: [], notices: [], filter: 'all', board: 'deadlines', descending: false, editingId: null, editingNoticeId: null, db: null, firebaseFns: null, rollNumber: localStorage.getItem(ROLL_KEY) || '' };
+const state = { items: [], notices: [], filter: 'all', board: 'deadlines', descending: false, editingId: null, editingNoticeId: null, db: null, firebaseFns: null, auth: null, authUser: null, profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'), rollNumber: localStorage.getItem(ROLL_KEY) || '', name: localStorage.getItem(NAME_KEY) || '' };
+state.rollNumber = state.profile?.rollNumber || state.rollNumber;
+state.name = state.profile?.name || state.name;
 const $ = (selector) => document.querySelector(selector);
 const listEl = $('#deadlineList');
 const dialog = $('#deadlineDialog');
@@ -37,7 +41,7 @@ function formatMeta(item) {
   const due = parseDate(item.date), today = parseDate(localDate());
   const days = Math.round((due - today) / 86400000);
   const timing = days < 0 ? `${Math.abs(days)} day${days === -1 ? '' : 's'} overdue` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `In ${days} days`;
-  return [item.subject, timing].filter(Boolean).join(' · ');
+  return [item.subject, item.name || item.rollNumber, timing].filter(Boolean).join(' · ');
 }
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -78,7 +82,11 @@ function render() {
     return `<article class="deadline ${kind}" data-id="${escapeHtml(item.id)}" tabindex="0" aria-label="Edit ${escapeHtml(item.title)}"><div class="calendar-chip"><span class="month">${month}</span><span class="day">${d.getDate()}</span></div><div class="deadline-main"><div class="deadline-title">${escapeHtml(item.title)}</div><div class="deadline-meta">${escapeHtml(formatMeta(item))}</div></div>${label ? `<span class="deadline-type">${label}</span>` : '<span></span>'}<span class="edit-arrow">↗</span></article>`;
   }).join('')}</section>`).join('');
   listEl.querySelectorAll('.deadline').forEach((el) => {
-    const open = () => openDialog(el.dataset.id);
+    const open = () => {
+      const item = state.items.find((entry) => entry.id === el.dataset.id);
+      if (state.db && (!state.authUser || item?.userId !== state.authUser.uid)) { showToast('Only the person who added this deadline can edit or delete it'); return; }
+      openDialog(el.dataset.id);
+    };
     el.addEventListener('click', open);
     el.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
   });
@@ -89,7 +97,11 @@ function renderNotices() {
   const items = state.notices.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   $('#noticeList').innerHTML = items.length ? items.map((notice) => `<article class="notice-card" data-notice-id="${escapeHtml(notice.id)}" tabindex="0"><div class="notice-card-top"><span class="notice-label">CLASS NOTICE</span><span class="notice-date">${escapeHtml(new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(notice.updatedAt || Date.now())))}</span></div><h3>${escapeHtml(notice.title)}</h3><p>${escapeHtml(notice.body)}</p><div class="notice-by">Posted by ${escapeHtml(notice.rollNumber || 'classmate')} <span>↗</span></div></article>`).join('') : '<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">No notices yet.</div><div class="empty-copy">Add a class notice for everyone to see.</div></div>';
   $('#noticeList').querySelectorAll('.notice-card').forEach((el) => {
-    const open = () => openNoticeDialog(el.dataset.noticeId);
+    const open = () => {
+      const notice = state.notices.find((entry) => entry.id === el.dataset.noticeId);
+      if (state.db && (!state.authUser || notice?.userId !== state.authUser.uid)) { showToast('Only the person who posted this notice can edit or delete it'); return; }
+      openNoticeDialog(el.dataset.noticeId);
+    };
     el.addEventListener('click', open);
     el.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
   });
@@ -138,7 +150,7 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
   const id = state.editingId || crypto.randomUUID();
-  const item = { id, title: $('#titleInput').value.trim(), subject: $('#subjectInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, rollNumber: state.rollNumber, updatedAt: Date.now() };
+  const item = { id, title: $('#titleInput').value.trim(), subject: $('#subjectInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
   try {
     await persist(item);
     const index = state.items.findIndex((entry) => entry.id === id);
@@ -169,7 +181,6 @@ $('#deleteBtn').addEventListener('click', async () => {
   }
   catch (error) { console.error(error); showToast('Couldn’t delete this deadline'); }
 });
-$('#addBtn').addEventListener('click', () => openDialog());
 $('#closeDialog').addEventListener('click', closeDialog);
 $('#cancelBtn').addEventListener('click', closeDialog);
 dialog.addEventListener('click', (event) => { if (event.target === dialog) closeDialog(); });
@@ -179,14 +190,59 @@ document.querySelectorAll('.tab[data-filter]').forEach((tab) => tab.addEventList
   render();
 }));
 $('#sortBtn').addEventListener('click', () => { state.descending = !state.descending; $('#sortBtn').innerHTML = `${state.descending ? 'Latest first' : 'Soonest first'} <span>↕</span>`; render(); });
-$('#profileBtn').addEventListener('click', () => { $('#rollInput').value = state.rollNumber; $('#loginDialog').showModal(); });
-$('#settingsBtn').addEventListener('click', () => { $('#rollInput').value = state.rollNumber; $('#loginDialog').showModal(); });
+function openProfile() {
+  $('#nameInput').value = state.name;
+  $('#rollInput').value = state.rollNumber;
+  $('#signedAccount').textContent = state.authUser?.email || (FIREBASE_CONFIG ? 'Sign in with Google to link this profile' : 'Local preview (Firebase is not configured)');
+  $('#googleLabel').textContent = state.authUser ? 'Signed in with Google' : 'Continue with Google';
+  $('#currentRoll').textContent = state.profile ? `${state.profile.name} · ${state.profile.rollNumber}` : 'Profile not saved';
+  $('#loginDialog').showModal();
+}
+$('#profileBtn').addEventListener('click', openProfile);
+$('#settingsBtn').addEventListener('click', openProfile);
+$('#googleSignIn').addEventListener('click', async () => {
+  if (!FIREBASE_CONFIG || !state.auth) { showToast('Firebase is not configured for this deployment'); return; }
+  try {
+    const { GoogleAuthProvider, signInWithPopup } = state.firebaseFns;
+    const result = await signInWithPopup(state.auth, new GoogleAuthProvider());
+    state.authUser = result.user;
+    state.profile = null;
+    state.name = result.user.displayName || '';
+    state.rollNumber = '';
+    $('#nameInput').value = state.name;
+    $('#rollInput').value = '';
+    $('#signedAccount').textContent = result.user.email || 'Google account connected';
+    $('#googleLabel').textContent = 'Signed in with Google';
+    const saved = await state.firebaseFns.getDoc(state.firebaseFns.doc(state.db, 'users', result.user.uid));
+    if (saved.exists()) {
+      state.profile = saved.data();
+      state.name = state.profile.name;
+      state.rollNumber = state.profile.rollNumber;
+      $('#nameInput').value = state.name;
+      $('#rollInput').value = state.rollNumber;
+      $('#currentRoll').textContent = `${state.name} · ${state.rollNumber}`;
+    }
+    showToast(saved.exists() ? 'Your class profile is connected' : 'Now add your name and roll number');
+  } catch (error) { console.error(error); showToast(error.code === 'auth/unauthorized-domain' ? 'Add this site’s domain to Firebase Auth authorized domains' : 'Google sign-in failed. Check Firebase Auth settings.'); }
+});
+$('#rollInput').addEventListener('input', (event) => { event.target.value = event.target.value.replace(/\D/g, ''); });
 $('#loginForm').addEventListener('submit', async (event) => {
   event.preventDefault();
-  state.rollNumber = $('#rollInput').value.trim().toUpperCase();
+  if (FIREBASE_CONFIG && !state.authUser) { showToast('Continue with Google before saving your profile'); return; }
+  state.name = $('#nameInput').value.trim();
+  state.rollNumber = $('#rollInput').value.trim();
+  if (!/^\d+$/.test(state.rollNumber)) { showToast('Roll number must contain digits only'); $('#rollInput').focus(); return; }
+  const profile = { uid: state.authUser?.uid || null, name: state.name, rollNumber: state.rollNumber, email: state.authUser?.email || '', updatedAt: Date.now() };
+  try {
+    if (state.db && state.authUser) await state.firebaseFns.setDoc(state.firebaseFns.doc(state.db, 'users', state.authUser.uid), profile, { merge: true });
+    state.profile = profile;
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    localStorage.setItem(NAME_KEY, state.name);
+    localStorage.setItem(ROLL_KEY, state.rollNumber);
+  } catch (error) { console.error(error); showToast('Couldn’t save profile. Check Firestore rules.'); return; }
   localStorage.setItem(ROLL_KEY, state.rollNumber);
-  $('#avatarInitial').textContent = state.rollNumber.slice(-1) || 'C';
-  $('#currentRoll').textContent = state.rollNumber;
+  $('#avatarInitial').textContent = state.name.slice(0, 1).toUpperCase() || 'C';
+  $('#currentRoll').textContent = `${state.name} · ${state.rollNumber}`;
   const key = $('#hostKeyInput').value;
   if (key) {
     try {
@@ -198,7 +254,7 @@ $('#loginForm').addEventListener('submit', async (event) => {
     } catch (error) { showToast('Admin key was not accepted'); return; }
   }
   $('#loginDialog').close();
-  showToast(key ? 'Admin access enabled for this session' : 'Roll number saved on this device');
+  showToast(key ? 'Admin access enabled for this session' : 'Name and roll number saved to your account');
 });
 $('#closeLogin').addEventListener('click', () => $('#loginDialog').close());
 $('#cancelLogin').addEventListener('click', () => $('#loginDialog').close());
@@ -230,7 +286,7 @@ $('#cancelNoticeBtn').addEventListener('click', () => $('#noticeDialog').close()
 $('#noticeForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const id = state.editingNoticeId || crypto.randomUUID();
-  const notice = { id, title: $('#noticeTitleInput').value.trim(), body: $('#noticeBodyInput').value.trim(), rollNumber: state.rollNumber, updatedAt: Date.now() };
+  const notice = { id, title: $('#noticeTitleInput').value.trim(), body: $('#noticeBodyInput').value.trim(), rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
   try {
     if (state.db) await state.firebaseFns.setDoc(state.firebaseFns.doc(state.db, NOTICE_COLLECTION, id), notice);
     const i = state.notices.findIndex((entry) => entry.id === id);
@@ -261,12 +317,40 @@ async function initialize() {
   }
   try {
     const version = FIREBASE_SDK_VERSION;
-    const [{ initializeApp }, { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc, getDocs }] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-firestore.js`)]);
+    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged }, { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs }] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-auth.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-firestore.js`)]);
     const app = initializeApp(FIREBASE_CONFIG);
     state.db = getFirestore(app);
-    state.firebaseFns = { collection, onSnapshot, doc, setDoc, deleteDoc };
-    const expired = await getDocs(collection(state.db, 'deadlineHistory'));
-    await Promise.all(expired.docs.filter((entry) => entry.data().deleteAfter <= Date.now()).map((entry) => deleteDoc(entry.ref)));
+    state.auth = getAuth(app);
+    state.firebaseFns = { collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, GoogleAuthProvider, signInWithPopup };
+    onAuthStateChanged(state.auth, async (user) => {
+      state.authUser = user;
+      if (user) {
+        try {
+          const profileDoc = await getDoc(doc(state.db, 'users', user.uid));
+          if (profileDoc.exists()) {
+            state.profile = profileDoc.data();
+            state.name = state.profile.name || user.displayName || '';
+            state.rollNumber = state.profile.rollNumber || '';
+            localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+            localStorage.setItem(NAME_KEY, state.name);
+            localStorage.setItem(ROLL_KEY, state.rollNumber);
+            $('#avatarInitial').textContent = state.name.slice(0, 1).toUpperCase() || 'C';
+            $('#currentRoll').textContent = `${state.name} · ${state.rollNumber}`;
+          } else {
+            state.profile = null;
+            state.name = user.displayName || '';
+            state.rollNumber = '';
+            $('#nameInput').value = state.name;
+            $('#rollInput').value = '';
+            $('#currentRoll').textContent = 'Profile not saved';
+          }
+        } catch (error) { console.error('Could not load account profile', error); }
+      }
+    });
+    try {
+      const expired = await getDocs(collection(state.db, 'deadlineHistory'));
+      await Promise.all(expired.docs.filter((entry) => entry.data().userId === state.authUser?.uid && entry.data().deleteAfter <= Date.now()).map((entry) => deleteDoc(entry.ref)));
+    } catch (error) { console.warn('History cleanup will retry later.', error); }
     onSnapshot(collection(state.db, COLLECTION), (snapshot) => {
       state.items = snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
       render();

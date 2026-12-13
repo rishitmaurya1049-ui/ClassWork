@@ -1,10 +1,10 @@
 # Classwork
 
-A minimal class board for deadlines and notices. Submissions are green, tutorials orange, and ISEs red. Deploy the `outputs` folder as a Vercel project.
+A minimal class board for deadlines and notices. Submissions are green, tutorials orange, and ISEs red. Deploy this repository as a Vercel project.
 
 ## Vercel setup
 
-1. Import the repository into Vercel and set **Root Directory** to `outputs`.
+1. Import the repository into Vercel and leave **Root Directory** at the repository root.
 2. Vercel uses `vercel.json` to run `npm run build` and publish `dist`.
 3. Add the Firebase web app values as Vercel environment variables: `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, and `FIREBASE_APP_ID`.
 4. Set `CLASS_HOST_KEY` to a long private key. It is checked by `/api/host` and is never put in the browser bundle. Change it only in Vercel's project settings, then redeploy. People with the key can obtain Admin access.
@@ -16,11 +16,23 @@ A minimal class board for deadlines and notices. Submissions are green, tutorial
 - Add, edit, and delete submission, tutorial, and ISE deadlines.
 - Filter by category and sort by due date.
 - Post, edit, and delete class notices.
-- Save a roll number in this browser and attach it to new posts.
+- Sign in with Google and save your name and numeric roll number to your Firebase account.
 - Deleted deadlines are archived for 30 days, then cleaned up the next time the board loads.
 - Admin key entry enables a temporary admin session; the key itself stays in Vercel environment settings.
 
-A roll number is not identity verification. Admin removal deletes a classmate's existing board posts; it does not block them from visiting or posting again. For verified accounts or account bans, add Firebase Authentication and enforce access in Firestore Security Rules.
+## Google sign-in and account profiles
+
+1. In Firebase Console, open **Authentication → Sign-in method** and enable **Google**.
+2. In **Authentication → Settings → Authorized domains**, add your deployed Vercel domain (for example, `your-project.vercel.app`).
+3. Create Cloud Firestore in Mumbai (`asia-south1`).
+4. In Firestore → **Rules**, paste `firestore.rules` and click **Publish**. Signed-in classmates can read the shared board, while each person can edit or delete their own deadlines and notices. Deleted deadlines remain in history for 30 days.
+5. In Vercel, add the six Firebase web config values listed above, then redeploy.
+
+The Google button signs into Firebase Authentication. Name and numeric roll number are saved to `users/{uid}`, linked to the Google account, and copied to new deadlines and notices. When Firebase is configured, Google sign-in must complete before the profile can be saved.
+
+Existing records created before Google account linking have no `userId`, so the owner-only rules won't let classmates edit/delete them. An admin can remove matching existing posts with the Admin action; otherwise recreate them while signed in.
+
+A roll number identifies the class profile but does not independently verify it. Admin removal deletes the matching classmate's existing board posts; it does not prevent them from returning or posting again.
 
 ## Local preview
 
