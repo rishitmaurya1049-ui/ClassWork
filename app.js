@@ -195,7 +195,13 @@ document.querySelectorAll('.tab[data-filter]').forEach((tab) => tab.addEventList
   document.querySelectorAll('.tab[data-filter]').forEach((button) => { const active = button === tab; button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active)); });
   render();
 }));
+function showAdminState() {
+  $('#hostControls').classList.toggle('hidden', !state.isAdmin);
+  $('#hostKeyInput').classList.toggle('hidden', state.isAdmin);
+  $('label[for="hostKeyInput"]').classList.toggle('hidden', state.isAdmin);
+}
 function openProfile() {
+  showAdminState();
   $('#nameInput').value = state.name;
   $('#rollInput').value = state.rollNumber;
   $('#signedAccount').textContent = state.authUser?.email || (FIREBASE_CONFIG ? 'Sign in with Google to link this profile' : 'Local preview (Firebase is not configured)');
@@ -251,15 +257,16 @@ $('#loginForm').addEventListener('submit', async (event) => {
   const key = $('#hostKeyInput').value;
   if (key) {
     try {
-      const response = await fetch('/api/host', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, rollNumber: state.rollNumber }) });
-      if (!response.ok) throw new Error('Invalid host key');
-      const result = await response.json();
-      sessionStorage.setItem('classwork.hostSession', result.token);
-      $('#hostControls').classList.remove('hidden');
-    } catch (error) { showToast('Admin key was not accepted'); return; }
+      if (!state.authUser) throw new Error('Sign in with Google first');
+      const response = await fetch('/api/host', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` }, body: JSON.stringify({ key }) });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Admin request failed (${response.status})`);
+      state.isAdmin = true;
+      $('#hostKeyInput').value = '';
+      showAdminState();
+    } catch (error) { showToast(error.message); return; }
   }
   $('#loginDialog').close();
-  showToast(key ? 'Admin access enabled for this session' : 'Name and roll number saved to your account');
+  showToast(key ? 'You are now an admin' : 'Name and roll number saved to your account');
 });
 $('#closeLogin').addEventListener('click', () => $('#loginDialog').close());
 $('#cancelLogin').addEventListener('click', () => $('#loginDialog').close());
@@ -267,7 +274,7 @@ $('#managePeopleBtn').addEventListener('click', async () => {
   const rollNumber = prompt('Enter the roll number to remove from the class board:');
   if (!rollNumber) return;
   try {
-    const response = await fetch('/api/host', { method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionStorage.getItem('classwork.hostSession')}` }, body: JSON.stringify({ rollNumber: rollNumber.trim().toUpperCase() }) });
+    const response = await fetch('/api/host', { method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` }, body: JSON.stringify({ rollNumber: rollNumber.trim().toUpperCase() }) });
     if (!response.ok) throw new Error('Could not remove classmate');
     showToast('Classmate removed from the board');
   } catch (error) { showToast('Could not remove classmate'); }
@@ -355,7 +362,7 @@ async function initialize() {
       else { state.items = []; state.notices = []; }
       render();
       if (user) {
-        getDoc(doc(state.db, 'admins', user.uid)).then((entry) => { state.isAdmin = entry.exists(); }).catch((error) => console.warn('Admin check failed', error));
+        getDoc(doc(state.db, 'admins', user.uid)).then((entry) => { state.isAdmin = entry.exists(); showAdminState(); }).catch((error) => console.warn('Admin check failed', error));
         try {
           const profileDoc = await getDoc(doc(state.db, 'users', user.uid));
           if (profileDoc.exists()) {
