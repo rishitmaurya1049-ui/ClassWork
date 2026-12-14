@@ -9,6 +9,21 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // The batch (A, B or C) saved on the signed-in person's profile.
+    function userBatch() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.batch;
+    }
+
+    // A post may be written for the whole class ('all') or for the writer's own batch only.
+    function canPostTo(batch) {
+      return batch == 'all' || (batch in ['A', 'B', 'C'] && batch == userBatch());
+    }
+
+    // A post may be read if it is for the whole class or for the reader's own batch.
+    function canSee() {
+      return resource.data.batch == 'all' || resource.data.batch == userBatch();
+    }
+
     // Add or remove admins only in the Firebase Console.
     match /admins/{adminId} {
       allow read: if signedIn() && request.auth.uid == adminId;
@@ -16,29 +31,44 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow create, read, update, delete: if signedIn() && request.auth.uid == userId;
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.batch in ['A', 'B', 'C'];
+      // A batch can be chosen once. After that only an admin can change it,
+      // otherwise anyone could switch batch to read another batch's posts.
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == userId
+        && request.resource.data.batch in ['A', 'B', 'C']
+        && (resource.data.get('batch', '') == '' || request.resource.data.batch == resource.data.batch));
+      allow delete: if isAdmin();
     }
 
     match /deadlines/{deadlineId} {
-      allow read: if signedIn();
-      allow create: if isAdmin() || (signedIn() && request.resource.data.userId == request.auth.uid);
+      allow read: if isAdmin() || (signedIn() && canSee());
+      allow create: if isAdmin() || (signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && canPostTo(request.resource.data.batch));
       allow update: if isAdmin() || (signedIn()
         && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == request.auth.uid);
+        && request.resource.data.userId == request.auth.uid
+        && canPostTo(request.resource.data.batch));
       allow delete: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
     }
 
     match /notices/{noticeId} {
-      allow read: if signedIn();
-      allow create: if isAdmin() || (signedIn() && request.resource.data.userId == request.auth.uid);
+      allow read: if isAdmin() || (signedIn() && canSee());
+      allow create: if isAdmin() || (signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && canPostTo(request.resource.data.batch));
       allow update: if isAdmin() || (signedIn()
         && resource.data.userId == request.auth.uid
-        && request.resource.data.userId == request.auth.uid);
+        && request.resource.data.userId == request.auth.uid
+        && canPostTo(request.resource.data.batch));
       allow delete: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
     }
 
+    // Deleted-deadline history keeps the original batch, so only the person who deleted it (or an admin) can read it.
     match /deadlineHistory/{entryId} {
-      allow read: if signedIn();
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() || (signedIn() && request.resource.data.userId == request.auth.uid);
       allow update, delete: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
     }
