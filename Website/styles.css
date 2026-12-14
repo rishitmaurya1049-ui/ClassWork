@@ -198,3 +198,12 @@ body{transition:background-color .25s,color .25s}
 :root .deadline.deadline.submission .calendar-chip .month,
 :root .deadline.deadline.submission .calendar-chip .day{color:#0f3a22}
 :root .deadline.deadline.submission .deadline-type{background:#fff;border:0;color:#0f3a22;font-weight:700}
+
+/* Exam tile: same light chip + dark text treatment as the other types, in both themes. */
+:root .deadline.deadline.exam .deadline-title,
+:root .deadline.deadline.exam .deadline-meta,
+:root .deadline.deadline.exam .edit-arrow{color:#fff}
+:root .deadline.deadline.exam .calendar-chip{background:#fff;border:1px solid #4a0a10}
+:root .deadline.deadline.exam .calendar-chip .month,
+:root .deadline.deadline.exam .calendar-chip .day{color:#5c0d14}
+:root .deadline.deadline.exam .deadline-type{background:#fff;border:0;color:#5c0d14;font-weight:700}
