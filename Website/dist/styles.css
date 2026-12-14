@@ -192,3 +192,13 @@ body{transition:background-color .25s,color .25s}
 
 /* Keep the submission badge readable on the green card in dark mode. */
 :root[data-theme=dark] .deadline.submission .deadline-type{background:#173525;color:#b6e2c1;border:1px solid #4c8b61}
+
+/* Give submission date tiles and labels a consistent, high-contrast treatment. */
+.deadline.deadline.submission .calendar-chip,
+.deadline.deadline.submission .deadline-type{background:#f3faf5;border:1px solid #c5dfcd;color:#245b38}
+.deadline.deadline.submission .calendar-chip .month,
+.deadline.deadline.submission .calendar-chip .day{color:#245b38}
+:root[data-theme=dark] .deadline.deadline.submission .calendar-chip,
+:root[data-theme=dark] .deadline.deadline.submission .deadline-type{background:#173525;border:1px solid #6c9e79;color:#c4e7cc}
+:root[data-theme=dark] .deadline.deadline.submission .calendar-chip .month,
+:root[data-theme=dark] .deadline.deadline.submission .calendar-chip .day{color:#c4e7cc}
