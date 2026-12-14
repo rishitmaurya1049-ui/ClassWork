@@ -25,7 +25,7 @@ A minimal class board for deadlines and notices. Submissions are green, tutorial
 1. In Firebase Console, open **Authentication → Sign-in method** and enable **Google**.
 2. In **Authentication → Settings → Authorized domains**, add your deployed Vercel domain (for example, `your-project.vercel.app`).
 3. Create Cloud Firestore in Mumbai (`asia-south1`).
-4. In Firestore → **Rules**, paste `firestore.rules` and click **Publish**. Posts marked **Whole class** are readable by every signed-in classmate, while posts marked **Batch A/B/C** are readable only by people in that batch (and admins). Each person can edit or delete only their own deadlines and notices. Deleted deadlines remain in history for 30 days.
+4. In Firestore → **Rules**, paste `firestore.rules` and click **Publish**. Posts marked **Whole class** are readable by every signed-in classmate, while posts marked **Batch A/B/C** are readable only in the matching batch, admins included. Each person can edit or delete only their own deadlines and notices. Deleted deadlines remain in history for 30 days.
 5. In Vercel, add the six Firebase web config values listed above, then redeploy.
 
 The Google button signs into Firebase Authentication. Name and numeric roll number are saved to `users/{uid}`, linked to the Google account, and copied to new deadlines and notices. When Firebase is configured, Google sign-in must complete before the profile can be saved.
@@ -34,7 +34,7 @@ Existing records created before Google account linking have no `userId`, so the 
 
 ## Batch privacy
 
-Batch privacy is enforced by `firestore.rules`, not just the page. The app only requests whole-class posts plus your own batch's posts, and Firestore refuses anything else. A batch can be chosen once on a profile; to move someone to another batch, an admin edits `batch` in Firestore Console → `users` → that person's document. Older posts saved before batches existed have no `batch` field, so only admins can see them; an admin can open and re-save them with a batch.
+Batch privacy is enforced by `firestore.rules`, not just the page. The regular board requests and displays whole-class posts plus the signed-in person's selected batch; changing a batch refreshes that view and does not show the previous batch. Admins can still manage batch assignments, but their normal board view is also limited to their selected batch. A batch can be chosen once on a profile; to move someone to another batch, an admin edits `batch` in Firestore Console → `users` → that person's document. Older posts without a `batch` field remain stored but are not returned by the batch-scoped board queries.
 
 A roll number identifies the class profile but does not independently verify it. Admin removal deletes the matching classmate's existing board posts; it does not prevent them from returning or posting again.
 

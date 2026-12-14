@@ -43,7 +43,8 @@ service cloud.firestore {
     }
 
     match /deadlines/{deadlineId} {
-      allow read: if isAdmin() || (signedIn() && canSee());
+      // Admin status does not bypass batch privacy for normal board reads.
+      allow read: if signedIn() && canSee();
       allow create: if isAdmin() || (signedIn()
         && request.resource.data.userId == request.auth.uid
         && canPostTo(request.resource.data.batch));
@@ -55,7 +56,8 @@ service cloud.firestore {
     }
 
     match /notices/{noticeId} {
-      allow read: if isAdmin() || (signedIn() && canSee());
+      // Admin status does not bypass batch privacy for normal board reads.
+      allow read: if signedIn() && canSee();
       allow create: if isAdmin() || (signedIn()
         && request.resource.data.userId == request.auth.uid
         && canPostTo(request.resource.data.batch));

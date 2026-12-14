@@ -189,3 +189,6 @@ body{transition:background-color .25s,color .25s}
 
 /* toast */
 [data-theme=dark] .toast{background:#eef1e6;color:#12130f;box-shadow:0 10px 30px #0000008c}
+
+/* Keep the submission badge readable on the green card in dark mode. */
+:root[data-theme=dark] .deadline.submission .deadline-type{background:#173525;color:#b6e2c1;border:1px solid #4c8b61}

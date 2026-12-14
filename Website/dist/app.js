@@ -19,6 +19,17 @@ function nextDate(days) { const d = new Date(); d.setDate(d.getDate() + days); r
 const state = { items: [], notices: [], filter: 'all', board: 'deadlines', descending: false, editingId: null, editingNoticeId: null, db: null, firebaseFns: null, auth: null, authUser: null, profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'), rollNumber: localStorage.getItem(ROLL_KEY) || '', name: localStorage.getItem(NAME_KEY) || '' };
 state.rollNumber = state.profile?.rollNumber || state.rollNumber;
 state.name = state.profile?.name || state.name;
+state.batch = state.profile?.batch || '';
+const BATCHES = ['A', 'B', 'C'];
+// Normal board views are always scoped to the selected batch, including for admins.
+// Whole-class posts (and older untagged posts) remain visible to everyone.
+function isVisible(entry) { return !entry.batch || entry.batch === 'all' || entry.batch === state.batch; }
+function visibleNotices() { return state.notices.filter(isVisible); }
+function fillBatchSelect(select, current) {
+  const own = state.isAdmin ? BATCHES : BATCHES.filter((batch) => batch === state.batch || batch === current);
+  select.innerHTML = '<option value="all">Whole class</option>' + own.map((batch) => `<option value="${batch}">Batch ${batch}</option>`).join('');
+  select.value = current || 'all';
+}
 const $ = (selector) => document.querySelector(selector);
 const listEl = $('#deadlineList');
 const dialog = $('#deadlineDialog');
@@ -41,12 +52,12 @@ function formatMeta(item) {
   const due = parseDate(item.date), today = parseDate(localDate());
   const days = Math.round((due - today) / 86400000);
   const timing = days < 0 ? `${Math.abs(days)} day${days === -1 ? '' : 's'} overdue` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `In ${days} days`;
-  return [item.subject, item.name || item.rollNumber, timing].filter(Boolean).join(' · ');
+  return [BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class', item.subject, item.name || item.rollNumber, timing].filter(Boolean).join(' · ');
 }
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 }
-function upcomingItems() { return state.items.filter((item) => item.date >= localDate()); }
+function upcomingItems() { return state.items.filter((item) => item.date >= localDate() && isVisible(item)); }
 function updateSummary() {
   const upcoming = upcomingItems();
   const today = parseDate(localDate());
@@ -54,9 +65,9 @@ function updateSummary() {
   const dueThisWeek = upcoming.filter((item) => { const d = parseDate(item.date); return d >= today && d < weekEnd; }).length;
   $('#weekCount').innerHTML = `${dueThisWeek} <span>deadline${dueThisWeek === 1 ? '' : 's'}</span>`;
   $('#weekSub').textContent = dueThisWeek ? 'On your radar this week' : 'You’re all caught up';
-  $('#itemCount').textContent = state.board === 'deadlines' ? upcoming.length : state.notices.length;
+  $('#itemCount').textContent = state.board === 'deadlines' ? upcoming.length : visibleNotices().length;
   $('#allTabCount').textContent = upcoming.length;
-  $('#noticeCount').textContent = state.notices.length;
+  $('#noticeCount').textContent = visibleNotices().length;
   document.querySelectorAll('.tab[data-filter]').forEach((tab) => {
     const filter = tab.dataset.filter;
     const count = filter === 'all' ? upcoming.length : upcoming.filter((item) => item.type === filter).length;
@@ -96,8 +107,8 @@ function render() {
 function renderNotices() {
   $('#deadlinePanel').classList.add('hidden');
   $('#noticePanel').classList.remove('hidden');
-  const items = state.notices.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  $('#noticeList').innerHTML = items.length ? items.map((notice) => `<article class="notice-card" data-notice-id="${escapeHtml(notice.id)}" tabindex="0"><div class="notice-card-top"><span class="notice-label">CLASS NOTICE</span><span class="notice-date">${escapeHtml(new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(notice.updatedAt || Date.now())))}</span></div><h3>${escapeHtml(notice.title)}</h3><p>${escapeHtml(notice.body)}</p><div class="notice-by">Posted by ${escapeHtml(notice.rollNumber || 'classmate')} <span>↗</span></div></article>`).join('') : '<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">No notices yet.</div><div class="empty-copy">Add a class notice for everyone to see.</div></div>';
+  const items = visibleNotices().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  $('#noticeList').innerHTML = items.length ? items.map((notice) => `<article class="notice-card" data-notice-id="${escapeHtml(notice.id)}" tabindex="0"><div class="notice-card-top"><span class="notice-label">${BATCHES.includes(notice.batch) ? `BATCH ${notice.batch}` : 'WHOLE CLASS'}</span><span class="notice-date">${escapeHtml(new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(notice.updatedAt || Date.now())))}</span></div><h3>${escapeHtml(notice.title)}</h3><p>${escapeHtml(notice.body)}</p><div class="notice-by">Posted by ${escapeHtml(notice.rollNumber || 'classmate')} <span>↗</span></div></article>`).join('') : '<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">No notices yet.</div><div class="empty-copy">Add a class notice for everyone to see.</div></div>';
   $('#noticeList').querySelectorAll('.notice-card').forEach((el) => {
     const open = () => {
       const notice = state.notices.find((entry) => entry.id === el.dataset.noticeId);
@@ -144,6 +155,7 @@ function openDialog(id = null) {
     $('#dateInput').value = localDate();
     form.elements.type.value = 'submission';
   }
+  fillBatchSelect($('#itemBatchInput'), existing?.batch);
   $('#dateInput').min = localDate();
   dialog.showModal();
   setTimeout(() => $('#titleInput').focus(), 50);
@@ -153,7 +165,7 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
   const id = state.editingId || crypto.randomUUID();
-  const item = { id, title: $('#titleInput').value.trim(), subject: $('#subjectInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
+  const item = { id, title: $('#titleInput').value.trim(), subject: $('#subjectInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, batch: $('#itemBatchInput').value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
   const original = state.items.find((entry) => entry.id === id);
   if (original) Object.assign(item, { userId: original.userId ?? null, rollNumber: original.rollNumber || '', name: original.name || '' });
   try {
@@ -204,6 +216,8 @@ function openProfile() {
   showAdminState();
   $('#nameInput').value = state.name;
   $('#rollInput').value = state.rollNumber;
+  $('#batchInput').value = state.batch;
+  $('#batchInput').disabled = Boolean(state.db && state.profile?.batch && !state.isAdmin);
   $('#signedAccount').textContent = state.authUser?.email || (FIREBASE_CONFIG ? 'Sign in with Google to link this profile' : 'Local preview (Firebase is not configured)');
   $('#googleLabel').textContent = state.authUser ? 'Signed in with Google' : 'Continue with Google';
   $('#currentRoll').textContent = state.profile ? `${state.profile.name} · ${state.profile.rollNumber}` : 'Profile not saved';
@@ -220,6 +234,8 @@ $('#googleSignIn').addEventListener('click', async () => {
     state.profile = null;
     state.name = result.user.displayName || '';
     state.rollNumber = '';
+    state.batch = '';
+    $('#batchInput').value = '';
     $('#nameInput').value = state.name;
     $('#rollInput').value = '';
     $('#signedAccount').textContent = result.user.email || 'Google account connected';
@@ -231,6 +247,8 @@ $('#googleSignIn').addEventListener('click', async () => {
       state.rollNumber = state.profile.rollNumber;
       $('#nameInput').value = state.name;
       $('#rollInput').value = state.rollNumber;
+      state.batch = state.profile.batch || '';
+      $('#batchInput').value = state.batch;
       $('#currentRoll').textContent = `${state.name} · ${state.rollNumber}`;
     }
     showToast(saved.exists() ? 'Your class profile is connected' : 'Now add your name and roll number');
@@ -243,10 +261,13 @@ $('#loginForm').addEventListener('submit', async (event) => {
   state.name = $('#nameInput').value.trim();
   state.rollNumber = $('#rollInput').value.trim();
   if (!/^\d+$/.test(state.rollNumber)) { showToast('Roll number must contain digits only'); $('#rollInput').focus(); return; }
-  const profile = { uid: state.authUser?.uid || null, name: state.name, rollNumber: state.rollNumber, email: state.authUser?.email || '', updatedAt: Date.now() };
+  const profile = { uid: state.authUser?.uid || null, name: state.name, rollNumber: state.rollNumber, batch: $('#batchInput').value, email: state.authUser?.email || '', updatedAt: Date.now() };
   try {
     if (state.db && state.authUser) await state.firebaseFns.setDoc(state.firebaseFns.doc(state.db, 'users', state.authUser.uid), profile, { merge: true });
     state.profile = profile;
+    state.batch = profile.batch;
+    state.restartSync?.();
+    render();
     localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
     localStorage.setItem(NAME_KEY, state.name);
     localStorage.setItem(ROLL_KEY, state.rollNumber);
@@ -261,8 +282,10 @@ $('#loginForm').addEventListener('submit', async (event) => {
       const response = await fetch('/api/host', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` }, body: JSON.stringify({ key }) });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Admin request failed (${response.status})`);
       state.isAdmin = true;
+      state.restartSync?.();
       $('#hostKeyInput').value = '';
       showAdminState();
+      render();
     } catch (error) { showToast(error.message); return; }
   }
   $('#loginDialog').close();
@@ -288,6 +311,7 @@ function openNoticeDialog(id = null) {
   $('#noticeFormTitle').textContent = item ? 'Update the notice' : 'Post a notice';
   $('#noticeTitleInput').value = item?.title || '';
   $('#noticeBodyInput').value = item?.body || '';
+  fillBatchSelect($('#noticeBatchInput'), item?.batch);
   $('#deleteNoticeBtn').classList.toggle('hidden', !item);
   $('#noticeDialog').showModal();
   setTimeout(() => $('#noticeTitleInput').focus(), 50);
@@ -302,7 +326,7 @@ $('#cancelNoticeBtn').addEventListener('click', () => $('#noticeDialog').close()
 $('#noticeForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const id = state.editingNoticeId || crypto.randomUUID();
-  const notice = { id, title: $('#noticeTitleInput').value.trim(), body: $('#noticeBodyInput').value.trim(), rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
+  const notice = { id, title: $('#noticeTitleInput').value.trim(), body: $('#noticeBodyInput').value.trim(), batch: $('#noticeBatchInput').value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
   const original = state.notices.find((entry) => entry.id === id);
   if (original) Object.assign(notice, { userId: original.userId ?? null, rollNumber: original.rollNumber || '', name: original.name || '' });
   try {
@@ -336,55 +360,76 @@ async function initialize() {
   }
   try {
     const version = FIREBASE_SDK_VERSION;
-    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged }, { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs }] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-auth.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-firestore.js`)]);
+    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged }, { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, query, where }] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-auth.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-firestore.js`)]);
     const app = initializeApp(FIREBASE_CONFIG);
     state.db = getFirestore(app);
     state.auth = getAuth(app);
-    state.firebaseFns = { collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, GoogleAuthProvider, signInWithPopup };
+    state.firebaseFns = { collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, query, where, GoogleAuthProvider, signInWithPopup };
     let stopSync = [];
-    const startSync = async (user) => {
-      const watch = (name, key, failMessage) => onSnapshot(collection(state.db, name), (snapshot) => {
-        state[key] = snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id }));
-        render();
-      }, (error) => { console.error(error); showToast(`${failMessage} (${error.code})`); });
-      stopSync = [watch(COLLECTION, 'items', 'Couldn’t sync the class board'), watch(NOTICE_COLLECTION, 'notices', 'Couldn’t sync class notices')];
+    const syncTargets = [[COLLECTION, 'items', 'Couldn’t sync the class board'], [NOTICE_COLLECTION, 'notices', 'Couldn’t sync class notices']];
+    // Every normal board view asks Firestore only for whole-class posts plus the selected batch.
+    // This keeps admins' regular board view scoped too; Firestore still permits admins to manage records.
+    state.restartSync = () => {
+      stopSync.forEach((stop) => stop());
+      stopSync = [];
+      state.items = []; state.notices = [];
+      if (!state.authUser) return;
+      const batches = state.batch ? ['all', state.batch] : ['all'];
+      for (const [name, key, failMessage] of syncTargets) {
+        const results = new Map();
+        for (const batch of batches) {
+          const source = batch ? query(collection(state.db, name), where('batch', '==', batch)) : collection(state.db, name);
+          stopSync.push(onSnapshot(source, (snapshot) => {
+            results.set(batch, snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })));
+            state[key] = [...results.values()].flat();
+            render();
+          }, (error) => { console.error(error); showToast(`${failMessage} (${error.code})`); }));
+        }
+      }
+    };
+    const cleanHistory = async (user) => {
       try {
-        const expired = await getDocs(collection(state.db, 'deadlineHistory'));
-        await Promise.all(expired.docs.filter((entry) => entry.data().userId === user.uid && entry.data().deleteAfter <= Date.now()).map((entry) => deleteDoc(entry.ref)));
+        const expired = await getDocs(query(collection(state.db, 'deadlineHistory'), where('userId', '==', user.uid)));
+        await Promise.all(expired.docs.filter((entry) => entry.data().deleteAfter <= Date.now()).map((entry) => deleteDoc(entry.ref)));
       } catch (error) { console.warn('History cleanup will retry later.', error); }
     };
     onAuthStateChanged(state.auth, async (user) => {
       state.authUser = user;
       state.isAdmin = false;
       if (!user && !document.querySelector('dialog[open]')) { openProfile(); showToast('Please sign in first'); }
-      stopSync.forEach((stop) => stop());
-      stopSync = [];
-      if (user) startSync(user);
-      else { state.items = []; state.notices = []; }
+      state.restartSync();
       render();
-      if (user) {
-        getDoc(doc(state.db, 'admins', user.uid)).then((entry) => { state.isAdmin = entry.exists(); showAdminState(); }).catch((error) => console.warn('Admin check failed', error));
-        try {
-          const profileDoc = await getDoc(doc(state.db, 'users', user.uid));
-          if (profileDoc.exists()) {
-            state.profile = profileDoc.data();
-            state.name = state.profile.name || user.displayName || '';
-            state.rollNumber = state.profile.rollNumber || '';
-            localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
-            localStorage.setItem(NAME_KEY, state.name);
-            localStorage.setItem(ROLL_KEY, state.rollNumber);
-            $('#avatarInitial').textContent = state.name.slice(0, 1).toUpperCase() || 'C';
-            $('#currentRoll').textContent = `${state.name} · ${state.rollNumber}`;
-          } else {
-            state.profile = null;
-            state.name = user.displayName || '';
-            state.rollNumber = '';
-            $('#nameInput').value = state.name;
-            $('#rollInput').value = '';
-            $('#currentRoll').textContent = 'Profile not saved';
-          }
-        } catch (error) { console.error('Could not load account profile', error); }
-      }
+      if (!user) return;
+      try { state.isAdmin = (await getDoc(doc(state.db, 'admins', user.uid))).exists(); showAdminState(); } catch (error) { console.warn('Admin check failed', error); }
+      try {
+        const profileDoc = await getDoc(doc(state.db, 'users', user.uid));
+        if (profileDoc.exists()) {
+          state.profile = profileDoc.data();
+          state.name = state.profile.name || user.displayName || '';
+          state.rollNumber = state.profile.rollNumber || '';
+          state.batch = state.profile.batch || '';
+          if (!state.batch) { if (!$('#loginDialog').open) openProfile(); $('#batchInput').value = ''; showToast('Choose your batch'); }
+          localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+          localStorage.setItem(NAME_KEY, state.name);
+          localStorage.setItem(ROLL_KEY, state.rollNumber);
+          $('#avatarInitial').textContent = state.name.slice(0, 1).toUpperCase() || 'C';
+          $('#currentRoll').textContent = `${state.name} · ${state.rollNumber}`;
+        } else {
+          state.profile = null;
+          state.name = user.displayName || '';
+          state.rollNumber = '';
+          state.batch = '';
+          if (!$('#loginDialog').open) openProfile();
+          $('#batchInput').value = '';
+          $('#nameInput').value = state.name;
+          $('#rollInput').value = '';
+          $('#currentRoll').textContent = 'Profile not saved';
+        }
+      } catch (error) { console.error('Could not load account profile', error); }
+      // Start the board only now that we know who is an admin and which batch they belong to.
+      state.restartSync();
+      render();
+      cleanHistory(user);
     });
   } catch (error) {
     console.error(error);
@@ -394,4 +439,15 @@ async function initialize() {
 }
 let shownDay = localDate();
 setInterval(() => { if (localDate() !== shownDay) { shownDay = localDate(); render(); } }, 60000);
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('#themeBtn').textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
+  $('meta[name="theme-color"]').content = theme === 'dark' ? '#12130f' : '#fafaf9';
+}
+$('#themeBtn').addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('classwork.theme', theme);
+  applyTheme(theme);
+});
+applyTheme(document.documentElement.dataset.theme || 'light');
 initialize();

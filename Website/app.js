@@ -21,8 +21,9 @@ state.rollNumber = state.profile?.rollNumber || state.rollNumber;
 state.name = state.profile?.name || state.name;
 state.batch = state.profile?.batch || '';
 const BATCHES = ['A', 'B', 'C'];
-// Whole-class posts (including older ones with no batch) are shown to everyone; admins see every batch.
-function isVisible(entry) { return state.isAdmin || !entry.batch || entry.batch === 'all' || entry.batch === state.batch; }
+// Normal board views are always scoped to the selected batch, including for admins.
+// Whole-class posts (and older untagged posts) remain visible to everyone.
+function isVisible(entry) { return !entry.batch || entry.batch === 'all' || entry.batch === state.batch; }
 function visibleNotices() { return state.notices.filter(isVisible); }
 function fillBatchSelect(select, current) {
   const own = state.isAdmin ? BATCHES : BATCHES.filter((batch) => batch === state.batch || batch === current);
@@ -366,14 +367,14 @@ async function initialize() {
     state.firebaseFns = { collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, query, where, GoogleAuthProvider, signInWithPopup };
     let stopSync = [];
     const syncTargets = [[COLLECTION, 'items', 'Couldn’t sync the class board'], [NOTICE_COLLECTION, 'notices', 'Couldn’t sync class notices']];
-    // Each person only asks Firestore for "whole class" posts plus posts for their own batch. Admins ask for everything.
-    // firestore.rules enforces the same limit on the server, so other batches' posts are never sent to this browser.
+    // Every normal board view asks Firestore only for whole-class posts plus the selected batch.
+    // This keeps admins' regular board view scoped too; Firestore still permits admins to manage records.
     state.restartSync = () => {
       stopSync.forEach((stop) => stop());
       stopSync = [];
       state.items = []; state.notices = [];
       if (!state.authUser) return;
-      const batches = state.isAdmin ? [null] : state.batch ? ['all', state.batch] : ['all'];
+      const batches = state.batch ? ['all', state.batch] : ['all'];
       for (const [name, key, failMessage] of syncTargets) {
         const results = new Map();
         for (const batch of batches) {
