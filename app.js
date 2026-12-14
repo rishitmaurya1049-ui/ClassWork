@@ -77,8 +77,8 @@ function render() {
   const groups = new Map();
   for (const item of items) { if (!groups.has(item.date)) groups.set(item.date, []); groups.get(item.date).push(item); }
   listEl.innerHTML = [...groups].map(([date, group]) => `<section class="date-group"><div class="date-heading"><span>${escapeHtml(dateHeading(date))}</span><span class="date-line"></span></div>${group.map((item) => {
-    const kind = ['submission', 'tutorial', 'ise'].includes(item.type) ? item.type : 'submission';
-    const label = kind === 'submission' ? 'Submission' : kind === 'tutorial' ? 'Tutorial' : 'ISE';
+    const kind = ['submission', 'tutorial', 'ise', 'exam'].includes(item.type) ? item.type : 'submission';
+    const label = kind === 'submission' ? 'Submission' : kind === 'tutorial' ? 'Tutorial' : kind === 'ise' ? 'ISE' : 'Exam';
     const d = parseDate(date);
     const month = new Intl.DateTimeFormat('en', { month: 'short' }).format(d);
     return `<article class="deadline ${kind}" data-id="${escapeHtml(item.id)}" tabindex="0" aria-label="Edit ${escapeHtml(item.title)}"><div class="calendar-chip"><span class="month">${month}</span><span class="day">${d.getDate()}</span></div><div class="deadline-main"><div class="deadline-title">${escapeHtml(item.title)}</div><div class="deadline-meta">${escapeHtml(formatMeta(item))}</div></div>${label ? `<span class="deadline-type">${label}</span>` : '<span></span>'}<span class="edit-arrow">↗</span></article>`;

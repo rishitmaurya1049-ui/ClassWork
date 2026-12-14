@@ -1,6 +1,6 @@
 # Classwork
 
-A minimal class board for deadlines and notices. Submissions are green, tutorials orange, and ISEs red. Deploy this repository as a Vercel project.
+A minimal class board for deadlines and notices. Submissions are green, tutorials yellow, ISEs orange, and exams red. Deploy this repository as a Vercel project.
 
 ## Vercel setup
 
