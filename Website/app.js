@@ -19,6 +19,16 @@ function nextDate(days) { const d = new Date(); d.setDate(d.getDate() + days); r
 const state = { items: [], notices: [], filter: 'all', board: 'deadlines', descending: false, editingId: null, editingNoticeId: null, db: null, firebaseFns: null, auth: null, authUser: null, profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'), rollNumber: localStorage.getItem(ROLL_KEY) || '', name: localStorage.getItem(NAME_KEY) || '' };
 state.rollNumber = state.profile?.rollNumber || state.rollNumber;
 state.name = state.profile?.name || state.name;
+state.batch = state.profile?.batch || '';
+const BATCHES = ['A', 'B', 'C'];
+// Whole-class posts (including older ones with no batch) are shown to everyone; admins see every batch.
+function isVisible(entry) { return state.isAdmin || !entry.batch || entry.batch === 'all' || entry.batch === state.batch; }
+function visibleNotices() { return state.notices.filter(isVisible); }
+function fillBatchSelect(select, current) {
+  const own = state.isAdmin ? BATCHES : BATCHES.filter((batch) => batch === state.batch || batch === current);
+  select.innerHTML = '<option value="all">Whole class</option>' + own.map((batch) => `<option value="${batch}">Batch ${batch}</option>`).join('');
+  select.value = current || 'all';
+}
 const $ = (selector) => document.querySelector(selector);
 const listEl = $('#deadlineList');
 const dialog = $('#deadlineDialog');
@@ -41,12 +51,12 @@ function formatMeta(item) {
   const due = parseDate(item.date), today = parseDate(localDate());
   const days = Math.round((due - today) / 86400000);
   const timing = days < 0 ? `${Math.abs(days)} day${days === -1 ? '' : 's'} overdue` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `In ${days} days`;
-  return [item.subject, item.name || item.rollNumber, timing].filter(Boolean).join(' · ');
+  return [BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class', item.subject, item.name || item.rollNumber, timing].filter(Boolean).join(' · ');
 }
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 }
-function upcomingItems() { return state.items.filter((item) => item.date >= localDate()); }
+function upcomingItems() { return state.items.filter((item) => item.date >= localDate() && isVisible(item)); }
 function updateSummary() {
   const upcoming = upcomingItems();
   const today = parseDate(localDate());
@@ -54,9 +64,9 @@ function updateSummary() {
   const dueThisWeek = upcoming.filter((item) => { const d = parseDate(item.date); return d >= today && d < weekEnd; }).length;
   $('#weekCount').innerHTML = `${dueThisWeek} <span>deadline${dueThisWeek === 1 ? '' : 's'}</span>`;
   $('#weekSub').textContent = dueThisWeek ? 'On your radar this week' : 'You’re all caught up';
-  $('#itemCount').textContent = state.board === 'deadlines' ? upcoming.length : state.notices.length;
+  $('#itemCount').textContent = state.board === 'deadlines' ? upcoming.length : visibleNotices().length;
   $('#allTabCount').textContent = upcoming.length;
-  $('#noticeCount').textContent = state.notices.length;
+  $('#noticeCount').textContent = visibleNotices().length;
   document.querySelectorAll('.tab[data-filter]').forEach((tab) => {
     const filter = tab.dataset.filter;
     const count = filter === 'all' ? upcoming.length : upcoming.filter((item) => item.type === filter).length;
@@ -96,8 +106,8 @@ function render() {
 function renderNotices() {
   $('#deadlinePanel').classList.add('hidden');
   $('#noticePanel').classList.remove('hidden');
-  const items = state.notices.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  $('#noticeList').innerHTML = items.length ? items.map((notice) => `<article class="notice-card" data-notice-id="${escapeHtml(notice.id)}" tabindex="0"><div class="notice-card-top"><span class="notice-label">CLASS NOTICE</span><span class="notice-date">${escapeHtml(new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(notice.updatedAt || Date.now())))}</span></div><h3>${escapeHtml(notice.title)}</h3><p>${escapeHtml(notice.body)}</p><div class="notice-by">Posted by ${escapeHtml(notice.rollNumber || 'classmate')} <span>↗</span></div></article>`).join('') : '<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">No notices yet.</div><div class="empty-copy">Add a class notice for everyone to see.</div></div>';
+  const items = visibleNotices().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  $('#noticeList').innerHTML = items.length ? items.map((notice) => `<article class="notice-card" data-notice-id="${escapeHtml(notice.id)}" tabindex="0"><div class="notice-card-top"><span class="notice-label">${BATCHES.includes(notice.batch) ? `BATCH ${notice.batch}` : 'WHOLE CLASS'}</span><span class="notice-date">${escapeHtml(new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(notice.updatedAt || Date.now())))}</span></div><h3>${escapeHtml(notice.title)}</h3><p>${escapeHtml(notice.body)}</p><div class="notice-by">Posted by ${escapeHtml(notice.rollNumber || 'classmate')} <span>↗</span></div></article>`).join('') : '<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">No notices yet.</div><div class="empty-copy">Add a class notice for everyone to see.</div></div>';
   $('#noticeList').querySelectorAll('.notice-card').forEach((el) => {
     const open = () => {
       const notice = state.notices.find((entry) => entry.id === el.dataset.noticeId);
@@ -144,6 +154,7 @@ function openDialog(id = null) {
     $('#dateInput').value = localDate();
     form.elements.type.value = 'submission';
   }
+  fillBatchSelect($('#itemBatchInput'), existing?.batch);
   $('#dateInput').min = localDate();
   dialog.showModal();
   setTimeout(() => $('#titleInput').focus(), 50);
@@ -153,7 +164,7 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
   const id = state.editingId || crypto.randomUUID();
-  const item = { id, title: $('#titleInput').value.trim(), subject: $('#subjectInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
+  const item = { id, title: $('#titleInput').value.trim(), subject: $('#subjectInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, batch: $('#itemBatchInput').value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
   const original = state.items.find((entry) => entry.id === id);
   if (original) Object.assign(item, { userId: original.userId ?? null, rollNumber: original.rollNumber || '', name: original.name || '' });
   try {
@@ -204,6 +215,7 @@ function openProfile() {
   showAdminState();
   $('#nameInput').value = state.name;
   $('#rollInput').value = state.rollNumber;
+  $('#batchInput').value = state.batch;
   $('#signedAccount').textContent = state.authUser?.email || (FIREBASE_CONFIG ? 'Sign in with Google to link this profile' : 'Local preview (Firebase is not configured)');
   $('#googleLabel').textContent = state.authUser ? 'Signed in with Google' : 'Continue with Google';
   $('#currentRoll').textContent = state.profile ? `${state.profile.name} · ${state.profile.rollNumber}` : 'Profile not saved';
@@ -220,6 +232,8 @@ $('#googleSignIn').addEventListener('click', async () => {
     state.profile = null;
     state.name = result.user.displayName || '';
     state.rollNumber = '';
+    state.batch = '';
+    $('#batchInput').value = '';
     $('#nameInput').value = state.name;
     $('#rollInput').value = '';
     $('#signedAccount').textContent = result.user.email || 'Google account connected';
@@ -231,6 +245,8 @@ $('#googleSignIn').addEventListener('click', async () => {
       state.rollNumber = state.profile.rollNumber;
       $('#nameInput').value = state.name;
       $('#rollInput').value = state.rollNumber;
+      state.batch = state.profile.batch || '';
+      $('#batchInput').value = state.batch;
       $('#currentRoll').textContent = `${state.name} · ${state.rollNumber}`;
     }
     showToast(saved.exists() ? 'Your class profile is connected' : 'Now add your name and roll number');
@@ -243,10 +259,12 @@ $('#loginForm').addEventListener('submit', async (event) => {
   state.name = $('#nameInput').value.trim();
   state.rollNumber = $('#rollInput').value.trim();
   if (!/^\d+$/.test(state.rollNumber)) { showToast('Roll number must contain digits only'); $('#rollInput').focus(); return; }
-  const profile = { uid: state.authUser?.uid || null, name: state.name, rollNumber: state.rollNumber, email: state.authUser?.email || '', updatedAt: Date.now() };
+  const profile = { uid: state.authUser?.uid || null, name: state.name, rollNumber: state.rollNumber, batch: $('#batchInput').value, email: state.authUser?.email || '', updatedAt: Date.now() };
   try {
     if (state.db && state.authUser) await state.firebaseFns.setDoc(state.firebaseFns.doc(state.db, 'users', state.authUser.uid), profile, { merge: true });
     state.profile = profile;
+    state.batch = profile.batch;
+    render();
     localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
     localStorage.setItem(NAME_KEY, state.name);
     localStorage.setItem(ROLL_KEY, state.rollNumber);
@@ -263,6 +281,7 @@ $('#loginForm').addEventListener('submit', async (event) => {
       state.isAdmin = true;
       $('#hostKeyInput').value = '';
       showAdminState();
+      render();
     } catch (error) { showToast(error.message); return; }
   }
   $('#loginDialog').close();
@@ -288,6 +307,7 @@ function openNoticeDialog(id = null) {
   $('#noticeFormTitle').textContent = item ? 'Update the notice' : 'Post a notice';
   $('#noticeTitleInput').value = item?.title || '';
   $('#noticeBodyInput').value = item?.body || '';
+  fillBatchSelect($('#noticeBatchInput'), item?.batch);
   $('#deleteNoticeBtn').classList.toggle('hidden', !item);
   $('#noticeDialog').showModal();
   setTimeout(() => $('#noticeTitleInput').focus(), 50);
@@ -302,7 +322,7 @@ $('#cancelNoticeBtn').addEventListener('click', () => $('#noticeDialog').close()
 $('#noticeForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const id = state.editingNoticeId || crypto.randomUUID();
-  const notice = { id, title: $('#noticeTitleInput').value.trim(), body: $('#noticeBodyInput').value.trim(), rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
+  const notice = { id, title: $('#noticeTitleInput').value.trim(), body: $('#noticeBodyInput').value.trim(), batch: $('#noticeBatchInput').value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
   const original = state.notices.find((entry) => entry.id === id);
   if (original) Object.assign(notice, { userId: original.userId ?? null, rollNumber: original.rollNumber || '', name: original.name || '' });
   try {
@@ -363,13 +383,16 @@ async function initialize() {
       else { state.items = []; state.notices = []; }
       render();
       if (user) {
-        getDoc(doc(state.db, 'admins', user.uid)).then((entry) => { state.isAdmin = entry.exists(); showAdminState(); }).catch((error) => console.warn('Admin check failed', error));
+        getDoc(doc(state.db, 'admins', user.uid)).then((entry) => { state.isAdmin = entry.exists(); showAdminState(); render(); }).catch((error) => console.warn('Admin check failed', error));
         try {
           const profileDoc = await getDoc(doc(state.db, 'users', user.uid));
           if (profileDoc.exists()) {
             state.profile = profileDoc.data();
             state.name = state.profile.name || user.displayName || '';
             state.rollNumber = state.profile.rollNumber || '';
+            state.batch = state.profile.batch || '';
+            render();
+            if (!state.batch) { if (!$('#loginDialog').open) openProfile(); $('#batchInput').value = ''; showToast('Choose your batch'); }
             localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
             localStorage.setItem(NAME_KEY, state.name);
             localStorage.setItem(ROLL_KEY, state.rollNumber);
@@ -379,6 +402,10 @@ async function initialize() {
             state.profile = null;
             state.name = user.displayName || '';
             state.rollNumber = '';
+            state.batch = '';
+            render();
+            if (!$('#loginDialog').open) openProfile();
+            $('#batchInput').value = '';
             $('#nameInput').value = state.name;
             $('#rollInput').value = '';
             $('#currentRoll').textContent = 'Profile not saved';
@@ -394,4 +421,15 @@ async function initialize() {
 }
 let shownDay = localDate();
 setInterval(() => { if (localDate() !== shownDay) { shownDay = localDate(); render(); } }, 60000);
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('#themeBtn').textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
+  $('meta[name="theme-color"]').content = theme === 'dark' ? '#161713' : '#fafaf9';
+}
+$('#themeBtn').addEventListener('click', () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('classwork.theme', theme);
+  applyTheme(theme);
+});
+applyTheme(document.documentElement.dataset.theme || 'light');
 initialize();

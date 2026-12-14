@@ -74,3 +74,20 @@ button:focus-visible,.deadline:focus-visible,.notice-card:focus-visible{outline:
 .deadline.deadline.ise .deadline-type{background:#fff;color:#241200}
 .ise-option:has(input:checked){border-color:#ff8a00;background:#fff1df;color:#7a4100}
 .ise-option:has(input:checked) .type-radio{border-color:#ff8a00}
+
+/* Dark theme */
+:root{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--ink:#ecede6;--line:#34362f;--paper:#161713;--green-bg:#1f2e23;color:#ecede6;background:#161713}
+[data-theme=dark] .week-card,[data-theme=dark] .dialog,[data-theme=dark] .notice-card,[data-theme=dark] .text-input,[data-theme=dark] .google-button{background:#20221d;color:var(--ink);border-color:var(--line)}
+[data-theme=dark] .google-button:hover{background:#2a2c26}
+[data-theme=dark] .avatar,[data-theme=dark] .board-tabs,[data-theme=dark] .brand-mark{background:#282a24;color:#dcddd5;border-color:var(--line)}
+[data-theme=dark] .board-tab.active{background:#44473e}
+[data-theme=dark] .add-button,[data-theme=dark] .submit-button,[data-theme=dark] .toast{background:#ecede6;color:#161713}
+[data-theme=dark] .add-button kbd{color:#161713;border-color:#8a8c82}
+[data-theme=dark] .tab.active{color:#fff}
+[data-theme=dark] .tab.active:after{background:#fff}
+[data-theme=dark] .date-heading .date-line{background:var(--line)}
+[data-theme=dark] :is(.intro-copy,.week-sub,.week-count span,.board-tab,.date-heading,.tab,.class-label,.field-label,.empty-copy,.notice-by,.notice-card-top,.login-note,.current-roll,.dialog-description){color:#b4b6ab}
+[data-theme=dark] .board-tab.active,[data-theme=dark] .tab.active{color:#fff}
+.theme-toggle{border:1px solid var(--line);background:none;color:inherit;border-radius:16px;padding:6px 11px;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+[data-theme=dark] .section-top h2 #sectionTitle{color:#fff}[data-theme=dark] .week-bars i{background:#3b4636}
