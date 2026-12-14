@@ -19,9 +19,14 @@ service cloud.firestore {
       return batch == 'all' || (batch in ['A', 'B', 'C'] && batch == userBatch());
     }
 
-    // A post may be read if it is for the whole class or for the reader's own batch.
-    function canSee() {
-      return resource.data.batch == 'all' || resource.data.batch == userBatch();
+    // Whole-class posts are shared with every signed-in classmate. Batch posts
+    // are shared only with members of the matching batch. Old posts with no
+    // batch field predate batch targeting and are treated as whole-class.
+    function canReadBatch(batch) {
+      return signedIn() && (
+        batch == 'all' ||
+        (batch in ['A', 'B', 'C'] && batch == userBatch())
+      );
     }
 
     // Add or remove admins only in the Firebase Console.
@@ -43,8 +48,8 @@ service cloud.firestore {
     }
 
     match /deadlines/{deadlineId} {
-      // Admin status does not bypass batch privacy for normal board reads.
-      allow read: if signedIn() && canSee();
+      // Admins follow the same batch read boundary as classmates.
+      allow read: if canReadBatch(resource.data.get('batch', 'all'));
       allow create: if isAdmin() || (signedIn()
         && request.resource.data.userId == request.auth.uid
         && canPostTo(request.resource.data.batch));
@@ -56,8 +61,8 @@ service cloud.firestore {
     }
 
     match /notices/{noticeId} {
-      // Admin status does not bypass batch privacy for normal board reads.
-      allow read: if signedIn() && canSee();
+      // Admins follow the same batch read boundary as classmates.
+      allow read: if canReadBatch(resource.data.get('batch', 'all'));
       allow create: if isAdmin() || (signedIn()
         && request.resource.data.userId == request.auth.uid
         && canPostTo(request.resource.data.batch));

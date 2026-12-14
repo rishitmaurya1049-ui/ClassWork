@@ -34,7 +34,7 @@ Existing records created before Google account linking have no `userId`, so the 
 
 ## Batch privacy
 
-Batch privacy is enforced by `firestore.rules`, not just the page. The regular board requests and displays whole-class posts plus the signed-in person's selected batch; changing a batch refreshes that view and does not show the previous batch. Admins can still manage batch assignments, but their normal board view is also limited to their selected batch. A batch can be chosen once on a profile; to move someone to another batch, an admin edits `batch` in Firestore Console → `users` → that person's document. Older posts without a `batch` field remain stored but are not returned by the batch-scoped board queries.
+Batch privacy is enforced by `firestore.rules`, not just the page. The regular board requests and displays whole-class posts plus the signed-in person's selected batch; changing a batch refreshes that view and does not show the previous batch. Admins can still manage batch assignments, but their normal board view is also limited to their selected batch. A batch can be chosen once on a profile; to move someone to another batch, an admin edits `batch` in Firestore Console → `users` → that person's document. Older posts without a `batch` field remain stored; an admin can use **Restore older whole-class posts** to add only `batch: "all"` to legacy untagged posts/notices so they appear in every batch. Records already tagged A, B, or C are not changed.
 
 A roll number identifies the class profile but does not independently verify it. Admin removal deletes the matching classmate's existing board posts; it does not prevent them from returning or posting again.
 

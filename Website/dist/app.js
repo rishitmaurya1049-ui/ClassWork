@@ -302,6 +302,24 @@ $('#managePeopleBtn').addEventListener('click', async () => {
     showToast('Classmate removed from the board');
   } catch (error) { showToast('Could not remove classmate'); }
 });
+$('#restoreLegacyBtn').addEventListener('click', async () => {
+  if (!state.isAdmin || !state.authUser) { showToast('Admin access is required'); return; }
+  const button = $('#restoreLegacyBtn');
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/host', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` },
+      body: JSON.stringify({ action: 'restore-legacy-whole-class' })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not restore older class posts');
+    showToast(result.restored ? `Restored ${result.restored} older whole-class posts` : 'No older whole-class posts need restoring');
+  } catch (error) {
+    console.error(error);
+    showToast(error.message || 'Could not restore older class posts');
+  } finally { button.disabled = false; }
+});
 $('#deadlineTab').addEventListener('click', () => { state.board = 'deadlines'; $('#deadlineTab').classList.add('active'); $('#noticeTab').classList.remove('active'); $('#sectionTitle').textContent = 'Upcoming'; $('#addBtn').innerHTML = '<span class="plus">+</span> Add a deadline <kbd>N</kbd>'; render(); });
 $('#noticeTab').addEventListener('click', () => { state.board = 'notices'; $('#deadlineTab').classList.remove('active'); $('#noticeTab').classList.add('active'); $('#sectionTitle').textContent = 'Class notices'; $('#addBtn').innerHTML = '<span class="plus">+</span> Add a notice <kbd>N</kbd>'; render(); });
 function openNoticeDialog(id = null) {

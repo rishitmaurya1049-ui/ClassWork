@@ -24,6 +24,25 @@ export default async function handler(req, res) {
     const adminRef = db.collection('admins').doc(user.uid);
 
     if (req.method === 'POST') {
+      if (req.body?.action === 'restore-legacy-whole-class') {
+        if (!(await adminRef.get()).exists) return res.status(403).json({ error: 'Admin access required.' });
+        let restored = 0;
+        for (const name of ['deadlines', 'notices']) {
+          const snapshot = await db.collection(name).get();
+          const legacy = snapshot.docs.filter((doc) => {
+            const batch = doc.data().batch;
+            return batch == null || batch === '' || batch === 'Whole class' || batch === 'Whole Class';
+          });
+          for (let offset = 0; offset < legacy.length; offset += 400) {
+            const update = db.batch();
+            for (const doc of legacy.slice(offset, offset + 400)) update.update(doc.ref, { batch: 'all' });
+            await update.commit();
+          }
+          restored += legacy.length;
+        }
+        return res.status(200).json({ restored });
+      }
+
       const key = process.env.CLASS_HOST_KEY;
       if (!key) return res.status(503).json({ error: 'CLASS_HOST_KEY is not set in Vercel.' });
       const left = Buffer.from(String(req.body?.key || ''));
