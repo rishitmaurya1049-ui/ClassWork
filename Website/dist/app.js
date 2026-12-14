@@ -1,5 +1,7 @@
 // Firebase can be configured from Vercel's public environment variables at build time.
 const FIREBASE_CONFIG = window.CLASSWORK_FIREBASE_CONFIG || null;
+const API_ORIGIN = window.Capacitor?.isNativePlatform?.() ? 'https://classwork-blue.vercel.app' : '';
+function apiUrl(path) { return `${API_ORIGIN}${path}`; }
 const FIREBASE_SDK_VERSION = '11.6.0';
 const COLLECTION = 'deadlines';
 const NOTICE_COLLECTION = 'notices';
@@ -9,6 +11,8 @@ const NOTICE_KEY = 'classwork.notices.v1';
 const ROLL_KEY = 'classwork.rollNumber.v1';
 const NAME_KEY = 'classwork.name.v1';
 const PROFILE_KEY = 'classwork.profile.v1';
+const REMINDER_KEY = 'classwork.reminders.enabled.v1';
+const REMINDER_IDS_KEY = 'classwork.reminders.ids.v1';
 const HISTORY_MS = 30 * 24 * 60 * 60 * 1000;
 const sampleItems = [
   { id: 'sample-1', title: 'Chapter 4 problem set', subject: 'Mathematics', date: nextDate(1), type: 'submission', sample: true },
@@ -58,6 +62,29 @@ function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 }
 function upcomingItems() { return state.items.filter((item) => item.date >= localDate() && isVisible(item)); }
+function nativeNotifications() { return window.Capacitor?.isNativePlatform?.() ? window.ClassworkNativePlugins?.LocalNotifications : null; }
+function reminderNotificationId(value) {
+  let hash = 0;
+  for (const char of value) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) | 0;
+  return (Math.abs(hash) % 2147483646) + 1;
+}
+async function syncNativeReminders() {
+  const plugin = nativeNotifications();
+  if (!plugin || localStorage.getItem(REMINDER_KEY) !== '1') return;
+  const oldIds = JSON.parse(localStorage.getItem(REMINDER_IDS_KEY) || '[]');
+  if (oldIds.length) await plugin.cancel({ notifications: oldIds.map((id) => ({ id })) }).catch(() => {});
+  const now = Date.now();
+  const reminders = upcomingItems().filter((item) => item.type === 'submission').flatMap((item) => {
+    const due = parseDate(item.date);
+    due.setDate(due.getDate() - 1);
+    due.setHours(9, 0, 0, 0);
+    if (due.getTime() <= now) return [];
+    const id = reminderNotificationId(item.id);
+    return [{ id, title: `Submission due tomorrow: ${item.title || 'Assignment'}`, body: [item.subject, BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class'].filter(Boolean).join(' · '), schedule: { at: due }, extra: { deadlineId: item.id } }];
+  });
+  if (reminders.length) await plugin.schedule({ notifications: reminders.map((notification) => ({ ...notification, channelId: 'classwork-reminders', isExactNotification: false })) });
+  localStorage.setItem(REMINDER_IDS_KEY, JSON.stringify(reminders.map((item) => item.id)));
+}
 function updateSummary() {
   const upcoming = upcomingItems();
   const today = parseDate(localDate());
@@ -221,15 +248,70 @@ function openProfile() {
   $('#signedAccount').textContent = state.authUser?.email || (FIREBASE_CONFIG ? 'Sign in with Google to link this profile' : 'Local preview (Firebase is not configured)');
   $('#googleLabel').textContent = state.authUser ? 'Signed in with Google' : 'Continue with Google';
   $('#currentRoll').textContent = state.profile ? `${state.profile.name} · ${state.profile.rollNumber}` : 'Profile not saved';
+  $('#reminderStatus').textContent = localStorage.getItem(REMINDER_KEY) === '1' ? 'One day before reminders are enabled on this device.' : 'Reminders are off. Get a notification one day before submissions.';
+  $('#enableReminders').textContent = localStorage.getItem(REMINDER_KEY) === '1' ? 'Refresh reminder setup ↗' : 'Enable reminders ↗';
   $('#loginDialog').showModal();
 }
 $('#profileBtn').addEventListener('click', openProfile);
 $('#settingsBtn').addEventListener('click', openProfile);
+$('#enableReminders').addEventListener('click', async () => {
+  if (!state.authUser || !state.profile?.batch) { showToast('Sign in and save your class batch first'); return; }
+  const nativePlugin = nativeNotifications();
+  try {
+    if (localStorage.getItem(REMINDER_KEY) === '1') {
+      if (nativePlugin) {
+        const oldIds = JSON.parse(localStorage.getItem(REMINDER_IDS_KEY) || '[]');
+        if (oldIds.length) await nativePlugin.cancel({ notifications: oldIds.map((id) => ({ id })) });
+        localStorage.removeItem(REMINDER_IDS_KEY);
+      } else {
+        await fetch(apiUrl('/api/reminders'), { method: 'DELETE', headers: { Authorization: `Bearer ${await state.authUser.getIdToken()}` } });
+        if (state.messaging && state.firebaseFns?.deleteToken) await state.firebaseFns.deleteToken(state.messaging).catch(() => {});
+      }
+      localStorage.removeItem(REMINDER_KEY);
+      $('#reminderStatus').textContent = 'Reminders are off. Get a notification one day before submissions.';
+      $('#enableReminders').textContent = 'Enable reminders ↗';
+      showToast('Submission reminders turned off');
+      return;
+    }
+    if (nativePlugin) {
+      const permission = await nativePlugin.requestPermissions();
+      if (permission.display !== 'granted') { showToast('Allow notifications in your device settings'); return; }
+      await nativePlugin.createChannel({ id: 'classwork-reminders', name: 'Submission reminders', description: 'One day before submission dates', importance: 4 });
+      localStorage.setItem(REMINDER_KEY, '1');
+      await syncNativeReminders();
+      $('#reminderStatus').textContent = 'One day before submission reminders are enabled on this device.';
+      $('#enableReminders').textContent = 'Turn off reminders';
+      showToast('Submission reminders enabled on this device');
+      return;
+    }
+    if (!('Notification' in window) || !('serviceWorker' in navigator)) { showToast('This browser does not support notification reminders'); return; }
+    if (!FIREBASE_CONFIG?.webPushVapidKey || !state.firebaseFns?.getToken || !state.messaging) { showToast('Web push is not configured yet. Add the Firebase Web Push key in Vercel.'); return; }
+    if (!state.authUser) { showToast('Sign in with Google first'); return; }
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') { showToast('Allow notifications in your browser settings'); return; }
+    const serviceWorker = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    const token = await state.firebaseFns.getToken(state.messaging, { vapidKey: FIREBASE_CONFIG.webPushVapidKey, serviceWorkerRegistration: serviceWorker });
+    if (!token) throw new Error('Could not register this browser for notifications');
+    const response = await fetch(apiUrl('/api/reminders'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` }, body: JSON.stringify({ token }) });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Could not enable reminders');
+    localStorage.setItem(REMINDER_KEY, '1');
+    $('#reminderStatus').textContent = 'One day before reminders are enabled for this browser.';
+    $('#enableReminders').textContent = 'Turn off reminders';
+    showToast('Submission reminders enabled for this browser');
+  } catch (error) { console.error(error); showToast(error.message || 'Could not enable reminders'); }
+});
 $('#googleSignIn').addEventListener('click', async () => {
   if (!FIREBASE_CONFIG || !state.auth) { showToast('Firebase is not configured for this deployment'); return; }
   try {
     const { GoogleAuthProvider, signInWithPopup } = state.firebaseFns;
-    const result = await signInWithPopup(state.auth, new GoogleAuthProvider());
+    let result;
+    if (window.Capacitor?.isNativePlatform?.()) {
+      const nativeAuth = window.ClassworkNativePlugins?.FirebaseAuthentication;
+      if (!nativeAuth) throw new Error('Native Google sign-in is not available in this app build');
+      const nativeResult = await nativeAuth.signInWithGoogle({ skipNativeAuth: true });
+      const credential = GoogleAuthProvider.credential(nativeResult.credential?.idToken);
+      result = await state.firebaseFns.signInWithCredential(state.auth, credential);
+    } else result = await signInWithPopup(state.auth, new GoogleAuthProvider());
     state.authUser = result.user;
     state.profile = null;
     state.name = result.user.displayName || '';
@@ -279,7 +361,7 @@ $('#loginForm').addEventListener('submit', async (event) => {
   if (key) {
     try {
       if (!state.authUser) throw new Error('Sign in with Google first');
-      const response = await fetch('/api/host', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` }, body: JSON.stringify({ key }) });
+      const response = await fetch(apiUrl('/api/host'), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` }, body: JSON.stringify({ key }) });
       if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || `Admin request failed (${response.status})`);
       state.isAdmin = true;
       state.restartSync?.();
@@ -297,7 +379,7 @@ $('#managePeopleBtn').addEventListener('click', async () => {
   const rollNumber = prompt('Enter the roll number to remove from the class board:');
   if (!rollNumber) return;
   try {
-    const response = await fetch('/api/host', { method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` }, body: JSON.stringify({ rollNumber: rollNumber.trim().toUpperCase() }) });
+    const response = await fetch(apiUrl('/api/host'), { method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` }, body: JSON.stringify({ rollNumber: rollNumber.trim().toUpperCase() }) });
     if (!response.ok) throw new Error('Could not remove classmate');
     showToast('Classmate removed from the board');
   } catch (error) { showToast('Could not remove classmate'); }
@@ -307,7 +389,7 @@ $('#restoreLegacyBtn').addEventListener('click', async () => {
   const button = $('#restoreLegacyBtn');
   button.disabled = true;
   try {
-    const response = await fetch('/api/host', {
+    const response = await fetch(apiUrl('/api/host'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await state.authUser.getIdToken()}` },
       body: JSON.stringify({ action: 'restore-legacy-whole-class' })
@@ -378,11 +460,12 @@ async function initialize() {
   }
   try {
     const version = FIREBASE_SDK_VERSION;
-    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged }, { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, query, where }] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-auth.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-firestore.js`)]);
+    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, onAuthStateChanged }, { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, query, where }, { getMessaging, getToken, deleteToken, isSupported }] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${version}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-auth.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-firestore.js`), import(`https://www.gstatic.com/firebasejs/${version}/firebase-messaging.js`)]);
     const app = initializeApp(FIREBASE_CONFIG);
     state.db = getFirestore(app);
     state.auth = getAuth(app);
-    state.firebaseFns = { collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, query, where, GoogleAuthProvider, signInWithPopup };
+    state.firebaseFns = { collection, onSnapshot, doc, setDoc, deleteDoc, getDoc, getDocs, query, where, GoogleAuthProvider, signInWithPopup, signInWithCredential, getToken, deleteToken };
+    if (await isSupported().catch(() => false)) state.messaging = getMessaging(app);
     let stopSync = [];
     const syncTargets = [[COLLECTION, 'items', 'Couldn’t sync the class board'], [NOTICE_COLLECTION, 'notices', 'Couldn’t sync class notices']];
     // Every normal board view asks Firestore only for whole-class posts plus the selected batch.
@@ -401,6 +484,7 @@ async function initialize() {
             results.set(batch, snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id })));
             state[key] = [...results.values()].flat();
             render();
+            if (key === 'items') syncNativeReminders().catch((error) => console.warn('Could not refresh device reminders.', error));
           }, (error) => { console.error(error); showToast(`${failMessage} (${error.code})`); }));
         }
       }

@@ -8,7 +8,17 @@ function firebase() {
   return { auth: getAuth(app), db: getFirestore(app) };
 }
 
+function setCors(req, res) {
+  const origin = req.headers.origin;
+  if (['https://classwork-blue.vercel.app', 'https://localhost', 'capacitor://localhost'].includes(origin)) res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+}
+
 export default async function handler(req, res) {
+  setCors(req, res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
   if (!['POST', 'DELETE'].includes(req.method)) {
     res.setHeader('Allow', 'POST, DELETE');
     return res.status(405).json({ error: 'Method not allowed.' });

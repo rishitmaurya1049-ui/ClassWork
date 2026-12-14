@@ -1,0 +1,12 @@
+{
+  "appId": "com.classwork.deadlines",
+  "appName": "Classwork",
+  "webDir": "dist",
+  "android": { "path": "../android-app" },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "providers": ["google.com"],
+      "skipNativeAuth": true
+    }
+  }
+}

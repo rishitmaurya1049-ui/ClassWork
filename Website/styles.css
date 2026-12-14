@@ -16,6 +16,8 @@
 .notice-textarea{height:120px;padding:10px 11px;resize:vertical;line-height:1.5}
 .host-controls{margin-top:12px;padding:12px;background:var(--green-bg);border-radius:6px;font-size:12px}
 .host-action{margin-top:8px;border:0;background:none;padding:0;color:var(--green);font-weight:700;cursor:pointer}
+.reminder-settings{margin-top:16px;padding:12px;background:var(--green-bg);border-radius:6px;font-size:11px;line-height:1.5;color:var(--ink)}
+.reminder-settings .host-action{font-size:11px}
 .login-note,.current-roll,.dialog-description{font-size:11px;line-height:1.5;color:#77786f}
 .login-note{margin:-8px 0 10px}
 button:focus-visible,.deadline:focus-visible,.notice-card:focus-visible{outline:2px solid var(--green);outline-offset:2px}

@@ -16,6 +16,8 @@
 .notice-textarea{height:120px;padding:10px 11px;resize:vertical;line-height:1.5}
 .host-controls{margin-top:12px;padding:12px;background:var(--green-bg);border-radius:6px;font-size:12px}
 .host-action{margin-top:8px;border:0;background:none;padding:0;color:var(--green);font-weight:700;cursor:pointer}
+.reminder-settings{margin-top:16px;padding:12px;background:var(--green-bg);border-radius:6px;font-size:11px;line-height:1.5;color:var(--ink)}
+.reminder-settings .host-action{font-size:11px}
 .login-note,.current-roll,.dialog-description{font-size:11px;line-height:1.5;color:#77786f}
 .login-note{margin:-8px 0 10px}
 button:focus-visible,.deadline:focus-visible,.notice-card:focus-visible{outline:2px solid var(--green);outline-offset:2px}
@@ -190,15 +192,20 @@ body{transition:background-color .25s,color .25s}
 /* toast */
 [data-theme=dark] .toast{background:#eef1e6;color:#12130f;box-shadow:0 10px 30px #0000008c}
 
-/* Keep the submission badge readable on the green card in dark mode. */
-:root[data-theme=dark] .deadline.submission .deadline-type{background:#173525;color:#b6e2c1;border:1px solid #4c8b61}
+/* Submission tile: same light chip + dark text treatment as ISE/Tutorial, in both themes. */
+:root .deadline.deadline.submission .deadline-title,
+:root .deadline.deadline.submission .deadline-meta,
+:root .deadline.deadline.submission .edit-arrow{color:#fff}
+:root .deadline.deadline.submission .calendar-chip{background:#fff;border:1px solid #0f3a22}
+:root .deadline.deadline.submission .calendar-chip .month,
+:root .deadline.deadline.submission .calendar-chip .day{color:#0f3a22}
+:root .deadline.deadline.submission .deadline-type{background:#fff;border:0;color:#0f3a22;font-weight:700}
 
-/* Give submission date tiles and labels a consistent, high-contrast treatment. */
-.deadline.deadline.submission .calendar-chip,
-.deadline.deadline.submission .deadline-type{background:#f3faf5;border:1px solid #c5dfcd;color:#245b38}
-.deadline.deadline.submission .calendar-chip .month,
-.deadline.deadline.submission .calendar-chip .day{color:#245b38}
-:root[data-theme=dark] .deadline.deadline.submission .calendar-chip,
-:root[data-theme=dark] .deadline.deadline.submission .deadline-type{background:#173525;border:1px solid #6c9e79;color:#c4e7cc}
-:root[data-theme=dark] .deadline.deadline.submission .calendar-chip .month,
-:root[data-theme=dark] .deadline.deadline.submission .calendar-chip .day{color:#c4e7cc}
+/* Exam tile: same light chip + dark text treatment as the other types, in both themes. */
+:root .deadline.deadline.exam .deadline-title,
+:root .deadline.deadline.exam .deadline-meta,
+:root .deadline.deadline.exam .edit-arrow{color:#fff}
+:root .deadline.deadline.exam .calendar-chip{background:#fff;border:1px solid #4a0a10}
+:root .deadline.deadline.exam .calendar-chip .month,
+:root .deadline.deadline.exam .calendar-chip .day{color:#5c0d14}
+:root .deadline.deadline.exam .deadline-type{background:#fff;border:0;color:#5c0d14;font-weight:700}
