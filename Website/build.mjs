@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const localConfig = JSON.parse(await readFile('firebase-config.json', 'utf8').catch(() => '{}'));
@@ -15,7 +15,21 @@ await mkdir('dist', { recursive: true });
 for (const file of ['index.html', 'styles.css', 'app.js']) {
   await writeFile(`dist/${file}`, await readFile(file));
 }
-await build({ entryPoints: ['../android-app/capacitor-plugins.js'], outfile: 'dist/capacitor-plugins.js', bundle: true, nodePaths: ['node_modules'], external: ['firebase/app', 'firebase/auth'], format: 'iife', platform: 'browser', target: 'es2020' });
+const nativePluginEntry = '../android-app/capacitor-plugins.js';
+let hasNativePluginEntry = true;
+try {
+  await access(nativePluginEntry);
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+  hasNativePluginEntry = false;
+}
+if (hasNativePluginEntry) {
+  await build({ entryPoints: [nativePluginEntry], outfile: 'dist/capacitor-plugins.js', bundle: true, nodePaths: ['node_modules'], external: ['firebase/app', 'firebase/auth'], format: 'iife', platform: 'browser', target: 'es2020' });
+} else {
+  // Vercel checks out Website without the sibling Android project. Native bridges
+  // are only needed when building the APK, so provide an empty web-safe bundle.
+  await writeFile('dist/capacitor-plugins.js', 'window.ClassworkNativePlugins = {};\n');
+}
 const configured = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'].every((key) => Boolean(config[key]));
 if (!configured) console.warn('WARNING: Firebase is NOT connected. Missing values:', Object.keys(config).filter((key) => !config[key]).join(', '));
 await writeFile('dist/firebase-config.js', `window.CLASSWORK_FIREBASE_CONFIG = ${JSON.stringify(configured ? config : null)};\n`);
