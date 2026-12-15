@@ -41,10 +41,10 @@ export default async function handler(req, res) {
       if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized.' });
       const dueDate = tomorrowInMumbai();
       const deadlines = await db.collection('deadlines').where('date', '==', dueDate).get();
-      const submissions = deadlines.docs.map((doc) => ({ id: doc.id, ...doc.data() })).filter((item) => item.type === 'submission');
+      const dueItems = deadlines.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
       const tokens = await db.collection('reminderTokens').get();
       let sent = 0;
-      for (const item of submissions) {
+      for (const item of dueItems) {
         const eligible = tokens.docs.filter((doc) => {
           const batch = doc.data().batch;
           const matchesBatch = !item.batch || item.batch === 'all' || !['A', 'B', 'C'].includes(item.batch) || item.batch === batch;
@@ -56,7 +56,7 @@ export default async function handler(req, res) {
           const response = await messaging.sendEachForMulticast({
             tokens: group.map((doc) => doc.data().token),
             notification: {
-              title: `Submission due tomorrow: ${item.title || 'Assignment'}`,
+              title: `${({ submission: 'Submission', tutorial: 'Tutorial', ise: 'ISE', exam: 'Exam' })[item.type] || 'Deadline'} due tomorrow: ${item.title || 'Assignment'}`,
               body: [item.subject, item.batch && item.batch !== 'all' ? `Batch ${item.batch}` : 'Whole class'].filter(Boolean).join(' · ')
             },
             data: { deadlineId: item.id, dueDate, url: '/' },
@@ -67,7 +67,7 @@ export default async function handler(req, res) {
           await Promise.all(stale.map((doc) => doc.ref.delete()));
         }
       }
-      return res.status(200).json({ dueDate, submissions: submissions.length, sent });
+      return res.status(200).json({ dueDate, deadlines: dueItems.length, sent });
     }
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';

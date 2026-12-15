@@ -11,17 +11,17 @@ A minimal class board for deadlines and notices. Submissions are green, tutorial
 5. To enable the admin action that removes a classmate's existing posts, also set `FIREBASE_SERVICE_ACCOUNT_JSON` to a Firebase service account JSON value. Keep it private. The API removes that roll number's current deadline and notice documents.
 6. Enable Cloud Firestore. Make sure your database rules suit your class before sharing the site. The browser Firebase configuration is public by design; it does not grant access by itself.
 
-## Web submission reminders
+## Web deadline reminders
 
 1. In Firebase Console → **Project settings → Cloud Messaging**, create a Web Push certificate key pair and add its public key to Vercel as `FIREBASE_WEB_PUSH_VAPID_KEY`.
 2. Add `FIREBASE_SERVICE_ACCOUNT_JSON` and a private `CRON_SECRET` to Vercel. The service account lets the reminder API send push messages; the cron secret protects its scheduled endpoint.
 3. Deploy the site, sign in with Google, save your class batch, then open **Settings** to enable browser notifications.
 
-On the Vercel Hobby plan, browser reminders run once a day at 09:00 IST (with Vercel's possible schedule delay of up to 59 minutes). The web page therefore uses a fixed reminder time; Android reminders can still use a custom time. Whole-class submissions go to all opted-in browsers; batch submissions go only to opted-in browsers in that batch. No Firestore rule change is needed for notification tokens; the authenticated API stores them.
+On the Vercel Hobby plan, browser reminders run once a day at 09:00 IST (with Vercel's possible schedule delay of up to 59 minutes). The web page therefore uses a fixed reminder time; Android reminders can still use a custom time. Reminders cover submissions, tutorials, ISEs, and exams. Whole-class deadlines go to all opted-in browsers; batch deadlines go only to opted-in browsers in that batch. No Firestore rule change is needed for notification tokens; the authenticated API stores them.
 
 ## Features
 
-- Add, edit, and delete submission, tutorial, and ISE deadlines.
+- Add, edit, and delete submission, tutorial, ISE, and exam deadlines.
 - Filter by category and sort by due date.
 - Post, edit, and delete class notices.
 - Sign in with Google and save your name and numeric roll number to your Firebase account.

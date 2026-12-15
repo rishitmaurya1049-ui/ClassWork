@@ -55,11 +55,12 @@
       <div class="theme-choices" role="group" aria-label="Theme"><button type="button" class="theme-choice" data-theme-choice="light">☀ Light</button><button type="button" class="theme-choice" data-theme-choice="dark">☾ Dark</button></div>
       <p class="login-note settings-note">Your theme is remembered on this device.</p>
       <div class="notification-settings">
-        <div class="field-label">SUBMISSION REMINDERS</div>
-        <p id="reminderStatus">Reminders are off. Get a notification one day before submissions.</p>
+        <div class="field-label">DEADLINE REMINDERS</div>
+        <p id="reminderStatus">Reminders are off. Get a notification one day before scheduled deadlines.</p>
         <label class="field-label reminder-time-label" for="reminderTimeInput">NOTIFICATION TIME <span>IST</span></label>
         <div class="reminder-time-row"><input id="reminderTimeInput" class="text-input reminder-time-input" type="time" value="09:00"><button type="button" class="cancel-button reminder-save-button" id="saveReminderTime">Save time</button></div>
         <button type="button" class="host-action" id="enableReminders">Enable reminders ↗</button>
+        <button type="button" class="host-action hidden" id="exactReminderAccess">Allow precise Android timing ↗</button>
       </div>
     </section>
 
