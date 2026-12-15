@@ -75,8 +75,6 @@ async function syncNativeReminders() {
   if (!plugin || localStorage.getItem(REMINDER_KEY) !== '1') return { scheduled: 0 };
   const permission = await plugin.checkPermissions();
   if (permission.display !== 'granted') return { scheduled: 0, permissionRequired: true };
-  const exactSetting = await plugin.checkExactNotificationSetting().catch(() => ({ exact_alarm: 'denied' }));
-  const exact = exactSetting.exact_alarm === 'granted';
   let oldIds = [];
   try { oldIds = JSON.parse(localStorage.getItem(REMINDER_IDS_KEY) || '[]'); } catch {}
   if (oldIds.length) await plugin.cancel({ notifications: oldIds.map((id) => ({ id })) }).catch(() => {});
@@ -89,9 +87,9 @@ async function syncNativeReminders() {
     const id = reminderNotificationId(item.id);
     return [{ id, title: `Submission due tomorrow: ${item.title || 'Assignment'}`, body: [item.subject, BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class'].filter(Boolean).join(' · '), schedule: { at: due }, extra: { deadlineId: item.id } }];
   });
-  const result = reminders.length ? await plugin.schedule({ notifications: reminders.map((notification) => ({ ...notification, channelId: 'classwork-reminders', isExactNotification: exact })) }) : { notifications: [] };
+  const result = reminders.length ? await plugin.schedule({ notifications: reminders.map((notification) => ({ ...notification, channelId: 'classwork-reminders', isExactNotification: false })) }) : { notifications: [] };
   localStorage.setItem(REMINDER_IDS_KEY, JSON.stringify(reminders.map((item) => item.id)));
-  return { scheduled: result.notifications?.length || reminders.length, exact, warning: result.warning };
+  return { scheduled: result.notifications?.length || reminders.length, warning: result.warning };
 }
 let reminderSyncTimer;
 function queueNativeReminderSync() {
@@ -103,20 +101,19 @@ function refreshReminderStatus() {
   const enabled = localStorage.getItem(REMINDER_KEY) === '1';
   const plugin = nativeNotifications();
   $('#reminderTimeInput').value = reminderTime();
-  $('#reminderStatus').textContent = enabled ? `One day before reminders are enabled for ${reminderTime()} in this ${plugin ? 'app' : 'browser'}.` : 'Reminders are off. Get a notification one day before submissions.';
+  $('.reminder-time-label').classList.toggle('hidden', !plugin);
+  $('.reminder-time-row').classList.toggle('hidden', !plugin);
+  $('#reminderStatus').textContent = plugin
+    ? (enabled ? `One day before reminders are enabled for ${reminderTime()} in this app.` : 'Reminders are off. Get a notification one day before submissions.')
+    : (enabled ? 'Web reminders are enabled and arrive around 09:00 IST.' : 'Web reminders arrive around 09:00 IST. Enable notifications to get a reminder one day before submissions.');
   $('#enableReminders').textContent = enabled ? 'Turn off reminders' : 'Enable reminders ↗';
-  if ($('#fixReminderTiming')) $('#fixReminderTiming').classList.toggle('hidden', !enabled || !plugin);
   if (enabled && plugin) plugin.checkPermissions().then(async (permission) => {
     if (permission.display !== 'granted') {
       $('#reminderStatus').textContent = 'Android notification permission is off. Tap “Enable reminders” to restore it.';
       return;
     }
     const pending = await plugin.getPending().catch(() => ({ notifications: [] }));
-    const exact = await plugin.checkExactNotificationSetting().catch(() => ({ exact_alarm: 'denied' }));
-    if (exact.exact_alarm !== 'granted') {
-      $('#reminderStatus').textContent = `${pending.notifications?.length || 0} reminders are scheduled. Android may delay them without “Alarms & reminders” access.`;
-      $('#fixReminderTiming').classList.remove('hidden');
-    } else $('#fixReminderTiming').classList.add('hidden');
+    $('#reminderStatus').textContent = `${pending.notifications?.length || 0} Android reminders are scheduled for ${reminderTime()}.`;
   }).catch(() => {});
   else if (enabled && 'Notification' in window && Notification.permission !== 'granted') $('#reminderStatus').textContent = 'Browser notification permission is off. Allow it in site settings to receive reminders.';
 }
@@ -353,7 +350,7 @@ $('#saveReminderTime').addEventListener('click', async () => {
     localStorage.setItem(REMINDER_TIME_KEY, time);
     if (localStorage.getItem(REMINDER_KEY) === '1') {
       if (nativeNotifications()) await syncNativeReminders();
-      else await registerWebReminderToken(time);
+      else await registerWebReminderToken('09:00');
     }
     refreshReminderStatus();
     showToast(`Reminder time saved: ${time}`);
@@ -377,10 +374,10 @@ $('#enableReminders').addEventListener('click', async () => {
       if (!state.messaging || !state.messagingFns) throw new Error('Firebase push is unavailable. Check the VAPID key and browser support.');
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') throw new Error('Allow notifications in your browser settings.');
-      await registerWebReminderToken();
+      await registerWebReminderToken('09:00');
       localStorage.setItem(REMINDER_KEY, '1');
       refreshReminderStatus();
-      showToast(`Web reminders enabled for ${reminderTime()}`);
+      showToast('Web reminders enabled for around 09:00 IST');
     } catch (error) { console.error(error); showToast(error.message || 'Could not enable web reminders'); }
     return;
   }
@@ -409,26 +406,10 @@ $('#enableReminders').addEventListener('click', async () => {
     if (permission.display !== 'granted') { showToast('Allow notifications in your device settings'); return; }
     await plugin.createChannel({ id: 'classwork-reminders', name: 'Submission reminders', description: 'One day before submission dates', importance: 4 });
     localStorage.setItem(REMINDER_KEY, '1');
-    const exact = await plugin.checkExactNotificationSetting().catch(() => ({ exact_alarm: 'denied' }));
-    if (exact.exact_alarm !== 'granted') await plugin.changeExactNotificationSetting().catch(() => {});
     const result = await syncNativeReminders();
     refreshReminderStatus();
     showToast(result?.scheduled ? `${result.scheduled} submission reminders scheduled` : result?.permissionRequired ? 'Allow Android notifications and try again' : 'No upcoming submissions to remind you about');
   } catch (error) { console.error(error); showToast(error.message || 'Could not update reminders'); }
-});
-$('#fixReminderTiming').addEventListener('click', async () => {
-  const plugin = nativeNotifications();
-  if (!plugin) return;
-  try {
-    let permission = await plugin.checkPermissions();
-    if (permission.display !== 'granted') permission = await plugin.requestPermissions();
-    if (permission.display !== 'granted') { showToast('Allow notifications in Android settings first'); return; }
-    await plugin.changeExactNotificationSetting();
-    const exact = await plugin.checkExactNotificationSetting();
-    if (localStorage.getItem(REMINDER_KEY) === '1') await syncNativeReminders();
-    refreshReminderStatus();
-    showToast(exact.exact_alarm === 'granted' ? 'On-time Android reminders restored' : 'Android may delay reminders without exact alarm access');
-  } catch (error) { console.error(error); showToast(error.message || 'Could not update Android reminder access'); }
 });
 function openProfile(tab) {
   showProfileTab(typeof tab === 'string' ? tab : 'profile');

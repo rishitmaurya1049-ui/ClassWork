@@ -15,9 +15,9 @@ A minimal class board for deadlines and notices. Submissions are green, tutorial
 
 1. In Firebase Console → **Project settings → Cloud Messaging**, create a Web Push certificate key pair and add its public key to Vercel as `FIREBASE_WEB_PUSH_VAPID_KEY`.
 2. Add `FIREBASE_SERVICE_ACCOUNT_JSON` and a private `CRON_SECRET` to Vercel. The service account lets the reminder API send push messages; the cron secret protects its scheduled endpoint.
-3. Deploy the site, sign in with Google, save your class batch, then open **Settings** to choose a time and enable browser notifications.
+3. Deploy the site, sign in with Google, save your class batch, then open **Settings** to enable browser notifications.
 
-The reminder service checks each minute so each browser can receive submissions due tomorrow at its selected local time. Vercel Hobby only supports one scheduled run per day with up to 59 minutes of timing variation, so reliable per-user times require Vercel Pro or another once-per-minute scheduler. Whole-class submissions go to all opted-in browsers; batch submissions go only to opted-in browsers in that batch. No Firestore rule change is needed for notification tokens; the authenticated API stores them.
+On the Vercel Hobby plan, browser reminders run once a day at 09:00 IST (with Vercel's possible schedule delay of up to 59 minutes). The web page therefore uses a fixed reminder time; Android reminders can still use a custom time. Whole-class submissions go to all opted-in browsers; batch submissions go only to opted-in browsers in that batch. No Firestore rule change is needed for notification tokens; the authenticated API stores them.
 
 ## Features
 

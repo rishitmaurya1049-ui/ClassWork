@@ -3,6 +3,6 @@
   "outputDirectory": "dist",
   "framework": null,
   "crons": [
-    { "path": "/api/reminders", "schedule": "* * * * *" }
+    { "path": "/api/reminders", "schedule": "30 3 * * *" }
   ]
 }

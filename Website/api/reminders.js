@@ -25,10 +25,6 @@ function tomorrowInMumbai() {
   return date.toISOString().slice(0, 10);
 }
 
-function currentTimeInMumbai() {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
-}
-
 export default async function handler(req, res) {
   setCors(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -44,17 +40,15 @@ export default async function handler(req, res) {
       const secret = process.env.CRON_SECRET;
       if (!secret || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized.' });
       const dueDate = tomorrowInMumbai();
-      const reminderTime = currentTimeInMumbai();
       const deadlines = await db.collection('deadlines').where('date', '==', dueDate).get();
       const submissions = deadlines.docs.map((doc) => ({ id: doc.id, ...doc.data() })).filter((item) => item.type === 'submission');
       const tokens = await db.collection('reminderTokens').get();
       let sent = 0;
       for (const item of submissions) {
         const eligible = tokens.docs.filter((doc) => {
-          const tokenData = doc.data();
-          const batch = tokenData.batch;
+          const batch = doc.data().batch;
           const matchesBatch = !item.batch || item.batch === 'all' || !['A', 'B', 'C'].includes(item.batch) || item.batch === batch;
-          return matchesBatch && (tokenData.reminderTime || '09:00') === reminderTime;
+          return matchesBatch;
         });
         const groups = [];
         for (let offset = 0; offset < eligible.length; offset += 500) groups.push(eligible.slice(offset, offset + 500));
@@ -73,7 +67,7 @@ export default async function handler(req, res) {
           await Promise.all(stale.map((doc) => doc.ref.delete()));
         }
       }
-      return res.status(200).json({ dueDate, reminderTime, submissions: submissions.length, sent });
+      return res.status(200).json({ dueDate, submissions: submissions.length, sent });
     }
 
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || '';
@@ -92,9 +86,7 @@ export default async function handler(req, res) {
     const ref = db.collection('reminderTokens').doc(crypto.createHash('sha256').update(`${user.uid}:${tokenValue}`).digest('hex'));
     const profile = await db.collection('users').doc(user.uid).get();
     if (!profile.exists || !['A', 'B', 'C'].includes(profile.data().batch)) return res.status(400).json({ error: 'Save your class batch before enabling reminders.' });
-    const reminderTime = String(req.body?.reminderTime || profile.data().reminderTime || '09:00');
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime)) return res.status(400).json({ error: 'Choose a valid notification time.' });
-    await ref.set({ uid: user.uid, batch: profile.data().batch, token: tokenValue, reminderTime, updatedAt: FieldValue.serverTimestamp() });
+    await ref.set({ uid: user.uid, batch: profile.data().batch, token: tokenValue, reminderTime: '09:00', updatedAt: FieldValue.serverTimestamp() });
     return res.status(200).json({ enabled: true });
   } catch (error) {
     console.error(error);
