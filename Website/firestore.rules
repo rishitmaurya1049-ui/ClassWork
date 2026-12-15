@@ -30,9 +30,16 @@ service cloud.firestore {
     }
 
     // Add or remove admins only in the Firebase Console.
+    // Any signed-in classmate can read admin documents so the app can list admin names,
+    // so keep these documents to a single `name` field (never an email or roll number).
+    // An admin may update only the `name` field on their own document.
     match /admins/{adminId} {
-      allow read: if signedIn() && request.auth.uid == adminId;
-      allow write: if false;
+      allow read: if signedIn();
+      allow create, delete: if false;
+      allow update: if signedIn() && request.auth.uid == adminId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80;
     }
 
     match /users/{userId} {

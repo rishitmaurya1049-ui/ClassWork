@@ -41,3 +41,9 @@ A roll number identifies the class profile but does not independently verify it.
 ## Local preview
 
 Open `index.html` directly. Without Firebase configuration, the board stores data in this browser only. Example entries appear on a fresh browser profile; the first real edit replaces them.
+
+## Account dialog and admin names
+
+The avatar button opens an **Account** dialog with three sections: **Profile** (Google sign-in, name, roll number, batch), **Settings** (light/dark theme) and **Admin key** (enter the key, admin tools, and a list of class admins). The footer **Settings** link opens the same dialog on the Settings tab.
+
+Every signed-in classmate can see the **names** of the class admins. The names come from each document in the `admins` collection, so `firestore.rules` now lets any signed-in user read `admins/*`. Keep those documents to a single `name` field. An admin's name is filled in and kept up to date automatically from their saved profile name (the rules allow an admin to change only the `name` field on their own admin document). Admins are still added or removed only in the Firebase Console; republish `firestore.rules` after updating.
