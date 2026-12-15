@@ -228,3 +228,5 @@ body{transition:background-color .25s,color .25s}
 [data-theme=dark] .admin-list .admin-you{color:#8fd0a0}
 .profile-tabs .board-tab:focus-visible,.theme-choice:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 
+
+.notification-settings{margin-top:22px;padding:14px;background:var(--green-bg);border-radius:7px;font-size:12px;line-height:1.5;color:var(--ink)}.reminder-time-label{margin:13px 0 6px}.reminder-time-row{display:flex;align-items:center;gap:8px}.reminder-time-input{width:132px;height:36px;margin:0;padding:0 9px}.reminder-save-button{padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--ink)}.notification-settings .host-action{font-size:11px}[data-theme=dark] .notification-settings{background:#1c2820;color:#e6e9e3}[data-theme=dark] .reminder-time-input{background:#181a17;border-color:#3d423b;color:#f1f2ee;color-scheme:dark}[data-theme=dark] .reminder-save-button{background:#20231f;border-color:#41453e;color:#e9eae6}

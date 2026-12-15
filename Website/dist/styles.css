@@ -16,8 +16,6 @@
 .notice-textarea{height:120px;padding:10px 11px;resize:vertical;line-height:1.5}
 .host-controls{margin-top:12px;padding:12px;background:var(--green-bg);border-radius:6px;font-size:12px}
 .host-action{margin-top:8px;border:0;background:none;padding:0;color:var(--green);font-weight:700;cursor:pointer}
-.reminder-settings{margin-top:16px;padding:12px;background:var(--green-bg);border-radius:6px;font-size:11px;line-height:1.5;color:var(--ink)}
-.reminder-settings .host-action{font-size:11px}
 .login-note,.current-roll,.dialog-description{font-size:11px;line-height:1.5;color:#77786f}
 .login-note{margin:-8px 0 10px}
 button:focus-visible,.deadline:focus-visible,.notice-card:focus-visible{outline:2px solid var(--green);outline-offset:2px}
@@ -209,3 +207,26 @@ body{transition:background-color .25s,color .25s}
 :root .deadline.deadline.exam .calendar-chip .month,
 :root .deadline.deadline.exam .calendar-chip .day{color:#5c0d14}
 :root .deadline.deadline.exam .deadline-type{background:#fff;border:0;color:#5c0d14;font-weight:700}
+
+/* Account dialog: Profile / Settings / Admin key */
+.profile-tabs{display:flex;width:100%;margin:0 0 20px}
+.profile-tabs .board-tab{flex:1;text-align:center}
+.pane-intro{margin:0 0 12px}
+.theme-choices{display:flex;gap:8px;margin-bottom:10px}
+.theme-choice{flex:1;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--ink);font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.theme-choice:hover{border-color:var(--green)}
+.theme-choice[aria-pressed=true]{border-color:var(--green);background:var(--green-bg);box-shadow:inset 0 0 0 1px var(--green)}
+.settings-note{margin:0}
+.admin-list-label{margin-top:20px}
+.admin-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:6px}
+.admin-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;font-size:13px;color:var(--ink)}
+.admin-list li+li{border-top:1px solid var(--line)}
+.admin-list .admin-you{font-size:10px;font-weight:700;letter-spacing:.6px;color:var(--green)}
+.admin-list .admin-empty{color:#77786f;font-size:12px}
+.admin-list .admin-unnamed{color:#77786f}
+[data-theme=dark] .admin-list .admin-empty,[data-theme=dark] .admin-list .admin-unnamed{color:#9a9d92}
+[data-theme=dark] .admin-list .admin-you{color:#8fd0a0}
+.profile-tabs .board-tab:focus-visible,.theme-choice:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+
+.notification-settings{margin-top:22px;padding:14px;background:var(--green-bg);border-radius:7px;font-size:12px;line-height:1.5;color:var(--ink)}.reminder-time-label{margin:13px 0 6px}.reminder-time-row{display:flex;align-items:center;gap:8px}.reminder-time-input{width:132px;height:36px;margin:0;padding:0 9px}.reminder-save-button{padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--ink)}.notification-settings .host-action{font-size:11px}[data-theme=dark] .notification-settings{background:#1c2820;color:#e6e9e3}[data-theme=dark] .reminder-time-input{background:#181a17;border-color:#3d423b;color:#f1f2ee;color-scheme:dark}[data-theme=dark] .reminder-save-button{background:#20231f;border-color:#41453e;color:#e9eae6}

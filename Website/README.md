@@ -11,6 +11,14 @@ A minimal class board for deadlines and notices. Submissions are green, tutorial
 5. To enable the admin action that removes a classmate's existing posts, also set `FIREBASE_SERVICE_ACCOUNT_JSON` to a Firebase service account JSON value. Keep it private. The API removes that roll number's current deadline and notice documents.
 6. Enable Cloud Firestore. Make sure your database rules suit your class before sharing the site. The browser Firebase configuration is public by design; it does not grant access by itself.
 
+## Web submission reminders
+
+1. In Firebase Console → **Project settings → Cloud Messaging**, create a Web Push certificate key pair and add its public key to Vercel as `FIREBASE_WEB_PUSH_VAPID_KEY`.
+2. Add `FIREBASE_SERVICE_ACCOUNT_JSON` and a private `CRON_SECRET` to Vercel. The service account lets the reminder API send push messages; the cron secret protects its scheduled endpoint.
+3. Deploy the site, sign in with Google, save your class batch, then open **Settings** to choose a time and enable browser notifications.
+
+The reminder service checks each minute so each browser can receive submissions due tomorrow at its selected local time. Vercel Hobby only supports one scheduled run per day with up to 59 minutes of timing variation, so reliable per-user times require Vercel Pro or another once-per-minute scheduler. Whole-class submissions go to all opted-in browsers; batch submissions go only to opted-in browsers in that batch. No Firestore rule change is needed for notification tokens; the authenticated API stores them.
+
 ## Features
 
 - Add, edit, and delete submission, tutorial, and ISE deadlines.
