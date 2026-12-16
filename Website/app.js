@@ -2,10 +2,8 @@
 const FIREBASE_CONFIG = window.CLASSWORK_FIREBASE_CONFIG || null;
 const FIREBASE_SDK_VERSION = '11.6.0';
 const COLLECTION = 'deadlines';
-const NOTICE_COLLECTION = 'notices';
 const STORAGE_KEY = 'classwork.deadlines.v1';
 const ARCHIVE_KEY = 'classwork.archive.v1';
-const NOTICE_KEY = 'classwork.notices.v1';
 const ROLL_KEY = 'classwork.rollNumber.v1';
 const NAME_KEY = 'classwork.name.v1';
 const PROFILE_KEY = 'classwork.profile.v1';
@@ -16,12 +14,12 @@ const REMINDER_IDS_KEY = 'classwork.reminders.ids.v1';
 const REMINDER_TIME_KEY = 'classwork.reminders.time.v1';
 const HISTORY_MS = 30 * 24 * 60 * 60 * 1000;
 const sampleItems = [
-  { id: 'sample-1', title: 'Chapter 4 problem set', subject: 'Mathematics', date: nextDate(1), type: 'submission', sample: true },
-  { id: 'sample-2', title: 'Tutorial 3', subject: 'Physics', date: nextDate(2), type: 'tutorial', sample: true },
-  { id: 'sample-3', title: 'ISE 1', subject: 'Biology', date: nextDate(4), type: 'ise', sample: true }
+  { id: 'sample-1', title: 'Chapter 4 problem set', date: nextDate(1), type: 'submission', sample: true },
+  { id: 'sample-2', title: 'Tutorial 3', date: nextDate(2), type: 'tutorial', sample: true },
+  { id: 'sample-3', title: 'ISE 1', date: nextDate(4), type: 'ise', sample: true }
 ];
 function nextDate(days) { const d = new Date(); d.setDate(d.getDate() + days); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
-const state = { items: [], notices: [], filter: 'all', board: 'deadlines', descending: false, editingId: null, editingNoticeId: null, db: null, firebaseFns: null, auth: null, authUser: null, messaging: null, messagingFns: null, remindersDataReady: false, profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'), rollNumber: localStorage.getItem(ROLL_KEY) || '', name: localStorage.getItem(NAME_KEY) || '' };
+const state = { items: [], filter: 'all', descending: false, editingId: null, db: null, firebaseFns: null, auth: null, authUser: null, messaging: null, messagingFns: null, remindersDataReady: false, profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'), rollNumber: localStorage.getItem(ROLL_KEY) || '', name: localStorage.getItem(NAME_KEY) || '' };
 state.rollNumber = state.profile?.rollNumber || state.rollNumber;
 state.name = state.profile?.name || state.name;
 state.batch = state.profile?.batch || '';
@@ -29,7 +27,6 @@ const BATCHES = ['A', 'B', 'C'];
 // Normal board views are always scoped to the selected batch, including for admins.
 // Whole-class posts (and older untagged posts) remain visible to everyone.
 function isVisible(entry) { return !entry.batch || entry.batch === 'all' || entry.batch === state.batch; }
-function visibleNotices() { return state.notices.filter(isVisible); }
 function fillBatchSelect(select, current) {
   const own = state.isAdmin ? BATCHES : BATCHES.filter((batch) => batch === state.batch || batch === current);
   select.innerHTML = '<option value="all">Whole class</option>' + own.map((batch) => `<option value="${batch}">Batch ${batch}</option>`).join('');
@@ -57,7 +54,7 @@ function formatMeta(item) {
   const due = parseDate(item.date), today = parseDate(localDate());
   const days = Math.round((due - today) / 86400000);
   const timing = days < 0 ? `${Math.abs(days)} day${days === -1 ? '' : 's'} overdue` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `In ${days} days`;
-  return [BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class', item.subject, item.name || item.rollNumber, timing].filter(Boolean).join(' · ');
+  return [BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class', item.name || item.rollNumber, timing].filter(Boolean).join(' · ');
 }
 function deadlineTypeLabel(type) {
   return ({ submission: 'Submission', tutorial: 'Tutorial', ise: 'ISE', exam: 'Exam' })[type] || 'Deadline';
@@ -105,7 +102,7 @@ async function syncNativeReminders() {
     due.setHours(hour, minute, 0, 0);
     if (due.getTime() <= Date.now()) return [];
     const id = reminderNotificationId(item.id);
-    return [{ id, title: `${deadlineTypeLabel(item.type)} due tomorrow: ${item.title || 'Assignment'}`, body: [item.subject, BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class'].filter(Boolean).join(' · '), schedule: { at: due, allowWhileIdle: true }, extra: { deadlineId: item.id } }];
+    return [{ id, title: `${deadlineTypeLabel(item.type)} due tomorrow: ${item.title || 'Assignment'}`, body: BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class', schedule: { at: due, allowWhileIdle: true }, extra: { deadlineId: item.id } }];
   });
   const result = reminders.length ? await plugin.schedule({ notifications: reminders.map((notification) => ({ ...notification, channelId: 'classwork-reminders', isExactNotification: exact })) }) : { notifications: [] };
   localStorage.setItem(REMINDER_IDS_KEY, JSON.stringify(reminders.map((item) => item.id)));
@@ -168,9 +165,8 @@ function updateSummary() {
   const dueThisWeek = upcoming.filter((item) => { const d = parseDate(item.date); return d >= today && d < weekEnd; }).length;
   $('#weekCount').innerHTML = `${dueThisWeek} <span>deadline${dueThisWeek === 1 ? '' : 's'}</span>`;
   $('#weekSub').textContent = dueThisWeek ? 'On your radar this week' : 'You’re all caught up';
-  $('#itemCount').textContent = state.board === 'deadlines' ? upcoming.length : visibleNotices().length;
+  $('#itemCount').textContent = upcoming.length;
   $('#allTabCount').textContent = upcoming.length;
-  $('#noticeCount').textContent = visibleNotices().length;
   document.querySelectorAll('.tab[data-filter]').forEach((tab) => {
     const filter = tab.dataset.filter;
     const count = filter === 'all' ? upcoming.length : upcoming.filter((item) => item.type === filter).length;
@@ -180,12 +176,11 @@ function updateSummary() {
 function render() {
   updateSummary();
   queueNativeReminderSync();
-  if (state.board === 'notices') return renderNotices();
-  $('#deadlinePanel').classList.remove('hidden');
-  $('#noticePanel').classList.add('hidden');
-  const items = upcomingItems().filter((item) => state.filter === 'all' || item.type === state.filter).slice().sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  renderCalendar();
+  const base = state.calDay ? state.items.filter((item) => item.date === state.calDay && isVisible(item)) : upcomingItems();
+  const items = base.filter((item) => state.filter === 'all' || item.type === state.filter).slice().sort((a, b) => a.date.localeCompare(b.date) || typeRank(calendarKind(a)) - typeRank(calendarKind(b)) || a.title.localeCompare(b.title));
   if (!items.length) {
-    const copy = state.db && !state.authUser ? 'Sign in with Google (top right) to see your class board.' : state.filter === 'all' ? 'Add a deadline and your class will see what’s coming up.' : 'There’s nothing here yet. Add one when it comes up.';
+    const copy = state.calDay ? 'Nothing is due on this day. Tap the date again or “Show all” to see everything.' : state.db && !state.authUser ? 'Sign in with Google (top right) to see your class board.' : state.filter === 'all' ? 'Add a deadline and your class will see what’s coming up.' : 'There’s nothing here yet. Add one when it comes up.';
     listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">Nothing on the board yet.</div><div class="empty-copy">${copy}</div></div>`;
     return;
   }
@@ -196,32 +191,82 @@ function render() {
     const label = kind === 'submission' ? 'Submission' : kind === 'tutorial' ? 'Tutorial' : kind === 'ise' ? 'ISE' : 'Exam';
     const d = parseDate(date);
     const month = new Intl.DateTimeFormat('en', { month: 'short' }).format(d);
-    return `<article class="deadline ${kind}" data-id="${escapeHtml(item.id)}" tabindex="0" aria-label="Edit ${escapeHtml(item.title)}"><div class="calendar-chip"><span class="month">${month}</span><span class="day">${d.getDate()}</span></div><div class="deadline-main"><div class="deadline-title">${escapeHtml(item.title)}</div><div class="deadline-meta">${escapeHtml(formatMeta(item))}</div></div>${label ? `<span class="deadline-type">${label}</span>` : '<span></span>'}<span class="edit-arrow">↗</span></article>`;
+    return `<article class="deadline ${kind}" data-id="${escapeHtml(item.id)}" tabindex="0" aria-label="View details: ${escapeHtml(item.title)}"><div class="calendar-chip"><span class="month">${month}</span><span class="day">${d.getDate()}</span></div><div class="deadline-main"><div class="deadline-title">${escapeHtml(item.title)}</div><div class="deadline-meta">${escapeHtml(formatMeta(item))}</div>${item.note ? `<div class="deadline-note">${escapeHtml(item.note)}</div>` : ''}</div>${label ? `<span class="deadline-type">${label}</span>` : '<span></span>'}</article>`;
   }).join('')}</section>`).join('');
   listEl.querySelectorAll('.deadline').forEach((el) => {
-    const open = () => {
-      const item = state.items.find((entry) => entry.id === el.dataset.id);
-      if (state.db && (!state.authUser || (!state.isAdmin && item?.userId !== state.authUser.uid))) { showToast('Only the person who added this deadline can edit or delete it'); return; }
-      openDialog(el.dataset.id);
-    };
+    const open = () => openInfo(el.dataset.id);
     el.addEventListener('click', open);
     el.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
   });
 }
-function renderNotices() {
-  $('#deadlinePanel').classList.add('hidden');
-  $('#noticePanel').classList.remove('hidden');
-  const items = visibleNotices().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  $('#noticeList').innerHTML = items.length ? items.map((notice) => `<article class="notice-card" data-notice-id="${escapeHtml(notice.id)}" tabindex="0"><div class="notice-card-top"><span class="notice-label">${BATCHES.includes(notice.batch) ? `BATCH ${notice.batch}` : 'WHOLE CLASS'}</span><span class="notice-date">${escapeHtml(new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(notice.updatedAt || Date.now())))}</span></div><h3>${escapeHtml(notice.title)}</h3><p>${escapeHtml(notice.body)}</p><div class="notice-by">Posted by ${escapeHtml(notice.rollNumber || 'classmate')} <span>↗</span></div></article>`).join('') : '<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">No notices yet.</div><div class="empty-copy">Add a class notice for everyone to see.</div></div>';
-  $('#noticeList').querySelectorAll('.notice-card').forEach((el) => {
-    const open = () => {
-      const notice = state.notices.find((entry) => entry.id === el.dataset.noticeId);
-      if (state.db && (!state.authUser || (!state.isAdmin && notice?.userId !== state.authUser.uid))) { showToast('Only the person who posted this notice can edit or delete it'); return; }
-      openNoticeDialog(el.dataset.noticeId);
-    };
-    el.addEventListener('click', open);
-    el.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
-  });
+const TYPE_PRIORITY = ['exam', 'ise', 'tutorial', 'submission'];
+function typeRank(type) { const i = TYPE_PRIORITY.indexOf(type); return i < 0 ? TYPE_PRIORITY.length - 1 : i; }
+function calendarKind(item) { return TYPE_PRIORITY.includes(item.type) ? item.type : 'submission'; }
+function canEdit(item) { return !state.db || Boolean(state.authUser && (state.isAdmin || item.userId === state.authUser.uid)); }
+function openInfo(id) {
+  const item = state.items.find((entry) => entry.id === id);
+  if (!item) return;
+  state.viewingId = id;
+  const days = Math.round((parseDate(item.date) - parseDate(localDate())) / 86400000);
+  $('#infoType').textContent = deadlineTypeLabel(item.type);
+  $('#infoDialog').className = `dialog info-dialog ${calendarKind(item)}`;
+  $('#infoCount').textContent = days < -1 ? `${-days} days overdue` : days === -1 ? '1 day overdue' : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `${days} days left`;
+  $('#infoNote').classList.toggle('empty', !item.note);
+  $('#infoTitle').textContent = item.title;
+  $('#infoDue').textContent = `${new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(parseDate(item.date))}`;
+  $('#infoBatch').textContent = BATCHES.includes(item.batch) ? `Batch ${item.batch}` : 'Whole class';
+  $('#infoBy').textContent = item.name || item.rollNumber || 'A classmate';
+  $('#infoNote').textContent = item.note || 'No note added.';
+  $('#infoEdit').classList.toggle('hidden', !canEdit(item));
+  $('#infoDialog').showModal();
+}
+$('#infoClose').addEventListener('click', () => $('#infoDialog').close());
+$('#infoDialog').addEventListener('click', (event) => { if (event.target === $('#infoDialog')) $('#infoDialog').close(); });
+$('#infoEdit').addEventListener('click', () => { $('#infoDialog').close(); if (state.items.some((entry) => entry.id === state.viewingId)) openDialog(state.viewingId); });
+function renderCalendar() {
+  const el = $('#calendar');
+  if (!el) return;
+  const todayKey = localDate();
+  const todayDate = parseDate(todayKey);
+  if (!state.calMonth) state.calMonth = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1, 12);
+  const year = state.calMonth.getFullYear(), month = state.calMonth.getMonth();
+  const pad = (n) => String(n).padStart(2, '0');
+  const keyFor = (day) => `${year}-${pad(month + 1)}-${pad(day)}`;
+  const byDate = new Map();
+  for (const item of state.items.filter(isVisible)) {
+    if (!byDate.has(item.date)) byDate.set(item.date, []);
+    byDate.get(item.date).push(item);
+  }
+  for (const list of byDate.values()) list.sort((a, b) => typeRank(calendarKind(a)) - typeRank(calendarKind(b)) || (a.title || '').localeCompare(b.title || ''));
+  const lead = (new Date(year, month, 1, 12).getDay() + 6) % 7;
+  const total = new Date(year, month + 1, 0).getDate();
+  const monthLabel = new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(state.calMonth);
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<span class="cal-day cal-empty" aria-hidden="true"></span>';
+  for (let day = 1; day <= total; day++) {
+    const key = keyFor(day);
+    const list = byDate.get(key) || [];
+    const top = list.length ? calendarKind(list[0]) : '';
+    const pills = list.slice(0, 4).map((item) => `<span class="cal-pill ${calendarKind(item)}">${escapeHtml(item.title)}</span>`).join('');
+    const more = '';
+    const label = `${dateHeading(key)}${list.length ? `, ${list.length} deadline${list.length === 1 ? '' : 's'}` : ''}`;
+    cells += `<button type="button" class="cal-day${list.length ? ` has-items top-${top}` : ''}${key === todayKey ? ' is-today' : ''}${key === state.calDay ? ' is-selected' : ''}" data-date="${key}" aria-label="${escapeHtml(label)}"><span class="cal-num">${day}</span><span class="cal-pills">${pills}${more}</span></button>`;
+  }
+  const detail = '';
+  el.innerHTML = `<div class="cal-head"><div class="cal-month">${escapeHtml(monthLabel)}</div><div class="cal-nav">${state.calDay ? '<button type="button" class="cal-btn" data-cal="clear">Show all</button>' : ''}<button type="button" class="cal-btn" data-cal="today">Today</button><button type="button" class="cal-btn cal-arrow" data-cal="prev" aria-label="Previous month">‹</button><button type="button" class="cal-btn cal-arrow" data-cal="next" aria-label="Next month">›</button></div></div>`
+    + `<div class="cal-legend" aria-label="Priority order"><span class="cal-legend-item"><i class="exam"></i>Exam</span><span class="cal-legend-item"><i class="ise"></i>ISE</span><span class="cal-legend-item"><i class="tutorial"></i>Tutorial</span><span class="cal-legend-item"><i class="submission"></i>Submission</span></div>`
+    + `<div class="cal-grid"><div class="cal-dow">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<span>${d}</span>`).join('')}</div><div class="cal-days">${cells}</div></div>${detail}`;
+  el.querySelectorAll('[data-cal]').forEach((button) => button.addEventListener('click', () => {
+    const action = button.dataset.cal;
+    if (action === 'clear') { state.calDay = null; render(); return; }
+    if (action === 'today') { state.calMonth = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1, 12); state.calDay = todayKey; render(); return; }
+    state.calMonth = new Date(year, month + (action === 'next' ? 1 : -1), 1, 12);
+    renderCalendar();
+  }));
+  el.querySelectorAll('.cal-day[data-date]').forEach((button) => button.addEventListener('click', () => {
+    state.calDay = state.calDay === button.dataset.date ? null : button.dataset.date;
+    render();
+  }));
 }
 function showToast(message) {
   const toast = $('#toast'); (document.querySelector('dialog[open]') || document.body).appendChild(toast); toast.textContent = message; toast.classList.add('visible');
@@ -252,7 +297,7 @@ function openDialog(id = null) {
   $('#deleteBtn').classList.toggle('hidden', !existing);
   if (existing) {
     $('#titleInput').value = existing.title;
-    $('#subjectInput').value = existing.subject || '';
+    $('#noteInput').value = existing.note || '';
     $('#dateInput').value = existing.date;
     form.elements.type.value = existing.type;
   } else {
@@ -269,7 +314,7 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const submit = form.querySelector('[type="submit"]'); submit.disabled = true;
   const id = state.editingId || crypto.randomUUID();
-  const item = { id, title: $('#titleInput').value.trim(), subject: $('#subjectInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, batch: $('#itemBatchInput').value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
+  const item = { id, title: $('#titleInput').value.trim(), note: $('#noteInput').value.trim(), date: $('#dateInput').value, type: form.elements.type.value, batch: $('#itemBatchInput').value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
   const original = state.items.find((entry) => entry.id === id);
   if (original) Object.assign(item, { userId: original.userId ?? null, rollNumber: original.rollNumber || '', name: original.name || '' });
   try {
@@ -581,51 +626,12 @@ $('#restoreLegacyBtn').addEventListener('click', async () => {
     showToast(error.message || 'Could not restore older class posts');
   } finally { button.disabled = false; }
 });
-$('#deadlineTab').addEventListener('click', () => { state.board = 'deadlines'; $('#deadlineTab').classList.add('active'); $('#noticeTab').classList.remove('active'); $('#sectionTitle').textContent = 'Upcoming'; $('#addBtn').innerHTML = '<span class="plus">+</span> Add a deadline <kbd>N</kbd>'; render(); });
-$('#noticeTab').addEventListener('click', () => { state.board = 'notices'; $('#deadlineTab').classList.remove('active'); $('#noticeTab').classList.add('active'); $('#sectionTitle').textContent = 'Class notices'; $('#addBtn').innerHTML = '<span class="plus">+</span> Add a notice <kbd>N</kbd>'; render(); });
-function openNoticeDialog(id = null) {
-  state.editingNoticeId = id;
-  $('#noticeForm').reset();
-  const item = state.notices.find((notice) => notice.id === id);
-  $('#noticeFormTitle').textContent = item ? 'Update the notice' : 'Post a notice';
-  $('#noticeTitleInput').value = item?.title || '';
-  $('#noticeBodyInput').value = item?.body || '';
-  fillBatchSelect($('#noticeBatchInput'), item?.batch);
-  $('#deleteNoticeBtn').classList.toggle('hidden', !item);
-  $('#noticeDialog').showModal();
-  setTimeout(() => $('#noticeTitleInput').focus(), 50);
-}
 function addNew() {
   if (state.db && !state.authUser) { openProfile(); showToast('Sign in with Google first'); return; }
-  if (state.board === 'notices') openNoticeDialog(); else openDialog();
+  openDialog();
 }
 $('#addBtn').addEventListener('click', addNew);
-$('#closeNoticeDialog').addEventListener('click', () => $('#noticeDialog').close());
-$('#cancelNoticeBtn').addEventListener('click', () => $('#noticeDialog').close());
-$('#noticeForm').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const id = state.editingNoticeId || crypto.randomUUID();
-  const notice = { id, title: $('#noticeTitleInput').value.trim(), body: $('#noticeBodyInput').value.trim(), batch: $('#noticeBatchInput').value, rollNumber: state.rollNumber, name: state.name, userId: state.authUser?.uid || null, updatedAt: Date.now() };
-  const original = state.notices.find((entry) => entry.id === id);
-  if (original) Object.assign(notice, { userId: original.userId ?? null, rollNumber: original.rollNumber || '', name: original.name || '' });
-  try {
-    if (state.db) await state.firebaseFns.setDoc(state.firebaseFns.doc(state.db, NOTICE_COLLECTION, id), notice);
-    const i = state.notices.findIndex((entry) => entry.id === id);
-    if (i < 0) state.notices.push(notice); else state.notices[i] = notice;
-    if (!state.db) localStorage.setItem(NOTICE_KEY, JSON.stringify(state.notices));
-    $('#noticeDialog').close(); render(); showToast('Notice saved');
-  } catch (error) { console.error(error); showToast(`Couldn’t save the notice (${error.code || error.message})`); }
-});
-$('#deleteNoticeBtn').addEventListener('click', async () => {
-  const id = state.editingNoticeId;
-  try {
-    if (state.db) await state.firebaseFns.deleteDoc(state.firebaseFns.doc(state.db, NOTICE_COLLECTION, id));
-    state.notices = state.notices.filter((entry) => entry.id !== id);
-    if (!state.db) localStorage.setItem(NOTICE_KEY, JSON.stringify(state.notices));
-    $('#noticeDialog').close(); render(); showToast('Notice deleted');
-  } catch (error) { console.error(error); showToast(`Couldn’t delete the notice (${error.code || error.message})`); }
-});
-document.addEventListener('keydown', (event) => { if (event.key.toLowerCase() === 'n' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]') && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { event.preventDefault(); addNew(); } });
+document.addEventListener('keydown', (event) => { if (event.key.toLowerCase() === 'n' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) { event.preventDefault(); addNew(); } });
 
 async function initialize() {
   $('#avatarInitial').textContent = state.rollNumber ? state.rollNumber.slice(-1) : 'C';
@@ -633,7 +639,7 @@ async function initialize() {
   if (!FIREBASE_CONFIG) {
     state.remindersDataReady = true;
     $('.footer-note').textContent = 'Not connected to Firebase. Posts are saved in this browser only.';
-    try { state.items = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || sampleItems; state.notices = JSON.parse(localStorage.getItem(NOTICE_KEY) || '[]'); } catch { state.items = sampleItems; state.notices = []; }
+    try { state.items = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || sampleItems; } catch { state.items = sampleItems; }
     const archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]').filter((entry) => entry.deleteAfter > Date.now());
     localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));
     render(); return;
@@ -657,7 +663,7 @@ async function initialize() {
       }
     } catch (error) { console.warn('Firebase web push is unavailable in this browser.', error); }
     let stopSync = [];
-    const syncTargets = [[COLLECTION, 'items', 'Couldn’t sync the class board'], [NOTICE_COLLECTION, 'notices', 'Couldn’t sync class notices']];
+    const syncTargets = [[COLLECTION, 'items', 'Couldn’t sync the class board']];
     // Every normal board view asks Firestore only for whole-class posts plus the selected batch.
     // This keeps admins' regular board view scoped too; Firestore still permits admins to manage records.
     state.restartSync = () => {
@@ -665,7 +671,7 @@ async function initialize() {
       stopSync = [];
       state.remindersDataReady = false;
       state.deadlineBatchesLoaded = new Set();
-      state.items = []; state.notices = [];
+      state.items = [];
       if (!state.authUser) return;
       const batches = state.batch ? ['all', state.batch] : ['all'];
       for (const [name, key, failMessage] of syncTargets) {

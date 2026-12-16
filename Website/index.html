@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fafaf9">
   <title>Classwork — deadlines, together</title>
-  <link rel="stylesheet" href="styles.css?v=20261214-account-tabs">
+  <link rel="stylesheet" href="styles.css?v=20261216-ui2">
   <script>
     let theme; try { theme = localStorage.getItem('classwork.theme'); } catch {}
     document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
@@ -19,23 +19,31 @@
     </header>
 
     <main>
-      <section class="intro"><div class="eyebrow"><span class="eyebrow-line"></span> ONE PLACE FOR WHAT'S DUE</div><div class="intro-row"><div><h1>Stay on top<br>of <span>what’s next.</span></h1><p class="intro-copy">Deadlines, all in one place. No more second-guessing.</p></div><div class="week-card"><div class="week-top"><span class="week-label">THIS WEEK</span><span class="week-spark">✳</span></div><div class="week-count" id="weekCount">0 <span>deadlines</span></div><div class="week-sub" id="weekSub">You’re all caught up</div><div class="week-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="week-days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></div></div></section>
+      <section class="intro"><div class="eyebrow"><span class="eyebrow-line"></span> ONE PLACE FOR WHAT'S DUE</div><div class="intro-row"><div class="week-card"><div class="week-top"><span class="week-label">THIS WEEK</span><span class="week-spark">✳</span></div><div class="week-count" id="weekCount">0 <span>deadlines</span></div><div class="week-sub" id="weekSub">You’re all caught up</div><div id="calendar" class="cal"></div></div></div></section>
 
       <section class="content" aria-label="Class deadlines"><div class="section-top"><div><div class="section-kicker">YOUR CLASS BOARD</div><h2><span id="sectionTitle">Upcoming</span> <span id="itemCount">0</span></h2></div><button class="add-button" id="addBtn"><span class="plus">+</span> Add a deadline <kbd>N</kbd></button></div>
-
-        <div class="board-tabs"><button id="deadlineTab" class="board-tab active">Deadlines</button><button id="noticeTab" class="board-tab">Notices <span id="noticeCount">0</span></button></div>
 
         <div id="deadlinePanel"><div class="toolbar"><div class="tabs" role="tablist" aria-label="Filter deadlines"><button class="tab active" data-filter="all" role="tab" aria-selected="true">All <span id="allTabCount">0</span></button><button class="tab" data-filter="submission" role="tab" aria-selected="false"><span class="tab-dot submission-dot"></span> Submissions <span class="tab-count">0</span></button><button class="tab" data-filter="tutorial" role="tab" aria-selected="false"><span class="tab-dot tutorial-dot"></span> Tutorials <span class="tab-count">0</span></button><button class="tab" data-filter="ise" role="tab" aria-selected="false"><span class="tab-dot ise-dot"></span> ISEs <span class="tab-count">0</span></button><button class="tab" data-filter="exam" role="tab" aria-selected="false"><span class="tab-dot exam-dot"></span> Exams <span class="tab-count">0</span></button></div></div>
 
         <div id="deadlineList" class="deadline-list" aria-live="polite"></div></div>
-        <div id="noticePanel" class="hidden"><div id="noticeList" class="notice-list" aria-live="polite"></div></div>
         <div class="footer-note"><span class="footer-star">✳</span> Made for classmates, by classmates.</div>
       </section>
     </main>
     <footer class="page-footer"><span>CLASSWORK<span class="brand-dot">.</span></span><span>Keep it clear. Keep it together. · Made by Rishit Maurya</span><button id="settingsBtn">SETTINGS <span>↗</span></button></footer>
   </div>
 
-  <dialog id="deadlineDialog" class="dialog"><form id="deadlineForm"><div class="dialog-head"><div><div class="section-kicker" id="formEyebrow">NEW DEADLINE</div><h2 id="formTitle">Add to the board</h2></div><button class="close-button" type="button" id="closeDialog" aria-label="Close">×</button></div><label class="field-label" for="titleInput">WHAT'S DUE?</label><input id="titleInput" name="title" class="text-input" placeholder="e.g. Chapter 4 problem set" maxlength="100" required><div class="form-grid"><div><label class="field-label" for="subjectInput">SUBJECT <span>OPTIONAL</span></label><input id="subjectInput" name="subject" class="text-input" placeholder="e.g. Mathematics" maxlength="50"></div><div><label class="field-label" for="dateInput">DUE DATE</label><input id="dateInput" name="date" class="text-input" type="date" required></div></div><label class="field-label" for="itemBatchInput">WHO IS IT FOR?</label><select id="itemBatchInput" class="text-input" required></select><fieldset class="type-field"><legend class="field-label">TYPE</legend><div class="type-options"><label class="type-option submission-option"><input type="radio" name="type" value="submission" checked><span class="type-radio"></span> Submission</label><label class="type-option tutorial-option"><input type="radio" name="type" value="tutorial"><span class="type-radio"></span> Tutorial</label><label class="type-option ise-option"><input type="radio" name="type" value="ise"><span class="type-radio"></span> ISE</label><label class="type-option exam-option"><input type="radio" name="type" value="exam"><span class="type-radio"></span> Exam</label></div></fieldset><div class="dialog-actions"><button type="button" class="delete-button hidden" id="deleteBtn">Delete</button><span class="form-spacer"></span><button type="button" class="cancel-button" id="cancelBtn">Cancel</button><button type="submit" class="submit-button"><span id="submitLabel">Add deadline</span> <span>↗</span></button></div></form></dialog>
+  <dialog id="deadlineDialog" class="dialog"><form id="deadlineForm"><div class="dialog-head"><div><div class="section-kicker" id="formEyebrow">NEW DEADLINE</div><h2 id="formTitle">Add to the board</h2></div><button class="close-button" type="button" id="closeDialog" aria-label="Close">×</button></div><label class="field-label" for="titleInput">WHAT'S DUE?</label><input id="titleInput" name="title" class="text-input" placeholder="e.g. Chapter 4 problem set" maxlength="100" required><label class="field-label" for="dateInput">DUE DATE</label><input id="dateInput" name="date" class="text-input" type="date" required><label class="field-label" for="noteInput">NOTE / DESCRIPTION <span>OPTIONAL</span></label><textarea id="noteInput" class="text-input note-textarea" maxlength="1000" placeholder="e.g. Questions 1 to 5, submit handwritten"></textarea><label class="field-label" for="itemBatchInput">WHO IS IT FOR?</label><select id="itemBatchInput" class="text-input" required></select><fieldset class="type-field"><legend class="field-label">TYPE</legend><div class="type-options"><label class="type-option submission-option"><input type="radio" name="type" value="submission" checked><span class="type-radio"></span> Submission</label><label class="type-option tutorial-option"><input type="radio" name="type" value="tutorial"><span class="type-radio"></span> Tutorial</label><label class="type-option ise-option"><input type="radio" name="type" value="ise"><span class="type-radio"></span> ISE</label><label class="type-option exam-option"><input type="radio" name="type" value="exam"><span class="type-radio"></span> Exam</label></div></fieldset><div class="dialog-actions"><button type="button" class="delete-button hidden" id="deleteBtn">Delete</button><span class="form-spacer"></span><button type="button" class="cancel-button" id="cancelBtn">Cancel</button><button type="submit" class="submit-button"><span id="submitLabel">Add deadline</span> <span>↗</span></button></div></form></dialog>
+  <dialog id="infoDialog" class="dialog info-dialog" aria-labelledby="infoTitle"><div class="info-card">
+    <div class="info-hero">
+      <div class="info-bar"><span class="info-type" id="infoType"></span><div class="info-corner"><button type="button" class="info-btn hidden" id="infoEdit">✎ Edit</button><button type="button" class="info-btn info-x" id="infoClose" aria-label="Close">×</button></div></div>
+      <h2 id="infoTitle"></h2>
+      <div class="info-count" id="infoCount"></div>
+    </div>
+    <div class="info-body">
+      <dl class="info-facts"><div class="wide"><dt>Due date</dt><dd id="infoDue"></dd></div><div><dt>For</dt><dd id="infoBatch"></dd></div><div><dt>Added by</dt><dd id="infoBy"></dd></div></dl>
+      <h3>Note</h3><p id="infoNote" class="info-note"></p>
+    </div>
+  </div></dialog>
   <dialog id="loginDialog" class="dialog"><form id="loginForm">
     <div class="dialog-head"><div><div class="section-kicker">YOUR CLASS</div><h2>Your account</h2></div><button class="close-button" type="button" id="closeLogin" aria-label="Close">×</button></div>
     <div class="board-tabs profile-tabs" role="tablist" aria-label="Account sections"><button type="button" class="board-tab active" role="tab" aria-selected="true" data-profile-tab="profile">Profile</button><button type="button" class="board-tab" role="tab" aria-selected="false" data-profile-tab="settings">Settings</button><button type="button" class="board-tab" role="tab" aria-selected="false" data-profile-tab="admin">Admin key</button></div>
@@ -73,8 +81,7 @@
 
     <div class="dialog-actions"><span class="form-spacer"></span><button type="button" class="cancel-button" id="cancelLogin">Cancel</button><button type="submit" class="submit-button" id="profileSubmit"><span id="profileSubmitLabel">Save profile</span> <span>↗</span></button></div>
   </form></dialog>
-  <dialog id="noticeDialog" class="dialog"><form id="noticeForm"><div class="dialog-head"><div><div class="section-kicker">CLASS NOTICE</div><h2 id="noticeFormTitle">Post a notice</h2></div><button class="close-button" type="button" id="closeNoticeDialog" aria-label="Close">×</button></div><label class="field-label" for="noticeTitleInput">TITLE</label><input id="noticeTitleInput" class="text-input" maxlength="100" placeholder="e.g. Room change for Friday" required><label class="field-label" for="noticeBatchInput">WHO IS IT FOR?</label><select id="noticeBatchInput" class="text-input" required></select><label class="field-label" for="noticeBodyInput">NOTICE</label><textarea id="noticeBodyInput" class="text-input notice-textarea" maxlength="1000" placeholder="Write a clear note for the class" required></textarea><div class="dialog-actions"><button type="button" class="delete-button hidden" id="deleteNoticeBtn">Delete</button><span class="form-spacer"></span><button type="button" class="cancel-button" id="cancelNoticeBtn">Cancel</button><button type="submit" class="submit-button">Save notice <span>↗</span></button></div></form></dialog>
   <div class="toast" id="toast" role="status"></div>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261216-ui2"></script>
 </body>
 </html>

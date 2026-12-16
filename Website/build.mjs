@@ -36,5 +36,5 @@ await writeFile('dist/firebase-config.js', `window.CLASSWORK_FIREBASE_CONFIG = $
 await writeFile('dist/firebase-messaging-sw.js', configured ? `importScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js');\nimportScripts('https://www.gstatic.com/firebasejs/11.6.0/firebase-messaging-compat.js');\nfirebase.initializeApp(${JSON.stringify(config)});\nfirebase.messaging();\n` : `self.addEventListener('install', () => self.skipWaiting());\n`);
 const htmlPath = 'dist/index.html';
 let html = await readFile(htmlPath, 'utf8');
-html = html.replace('<script src="app.js"></script>', '<script src="firebase-config.js"></script>\n  <script src="capacitor-plugins.js"></script>\n  <script src="app.js"></script>');
+html = html.replace(/<script src="app\.js[^"]*"><\/script>/, (tag) => `<script src="firebase-config.js"></script>\n  <script src="capacitor-plugins.js"></script>\n  ${tag}`);
 await writeFile(htmlPath, html);
