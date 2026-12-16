@@ -326,6 +326,11 @@ button.cal-day:hover{background:#f6f6f2}[data-theme=dark] button.cal-day:hover{b
   .week-card{grid-template-columns:minmax(0,1fr)!important}
   .week-card>.cal{grid-column:1;grid-row:auto;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 }
+@media(max-width:650px){
+  .week-card{display:flex!important;flex-direction:column;align-items:stretch;gap:0}
+  .week-card>*{grid-column:auto!important;grid-row:auto!important;width:100%;min-width:0}
+  .week-card>.cal{position:static;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+}
 
 /* deadline rows without the arrow column */
 .deadline.deadline{grid-template-columns:42px minmax(0,1fr) auto}
