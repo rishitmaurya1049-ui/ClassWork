@@ -374,9 +374,8 @@ button.cal-day:hover{background:#f6f6f2}[data-theme=dark] button.cal-day:hover{b
 @media(max-width:650px){
   .dialog.info-dialog,#deadlineDialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:20px 20px 0 0;max-height:90vh}
   .info-body{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
-  #addBtn{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:5;box-shadow:0 8px 24px #0006}
+  #addBtn{position:static;flex-shrink:0;white-space:nowrap;box-shadow:none}
   #addBtn kbd{display:none}
-  .page-footer{padding-bottom:90px}
 }
 @media(prefers-reduced-motion:no-preference){
   .info-dialog[open]{animation:rise .22s ease-out}
