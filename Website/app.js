@@ -520,7 +520,7 @@ function openProfile(tab) {
   if (!$('#loginDialog').open) $('#loginDialog').showModal();
 }
 $('#profileBtn').addEventListener('click', () => openProfile('profile'));
-$('#settingsBtn').addEventListener('click', () => openProfile('settings'));
+$('#settingsBtn')?.addEventListener('click', () => openProfile('settings'));
 $('#googleSignIn').addEventListener('click', async () => {
   if (!FIREBASE_CONFIG || !state.auth) { showToast('Firebase is not configured for this deployment'); return; }
   try {
@@ -638,7 +638,7 @@ async function initialize() {
   $('#currentRoll').textContent = state.rollNumber || 'Not signed in';
   if (!FIREBASE_CONFIG) {
     state.remindersDataReady = true;
-    $('.footer-note').textContent = 'Not connected to Firebase. Posts are saved in this browser only.';
+    const noteEl = $('.footer-note'); if (noteEl) noteEl.textContent = 'Not connected to Firebase. Posts are saved in this browser only.';
     try { state.items = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || sampleItems; } catch { state.items = sampleItems; }
     const archive = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]').filter((entry) => entry.deleteAfter > Date.now());
     localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));

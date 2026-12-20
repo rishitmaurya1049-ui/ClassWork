@@ -494,3 +494,207 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
   .week-count{font-size:52px!important}
   .tabs{gap:18px}
 }
+
+/* ===== Unslop polish & enhanced dark mode (keep last) ===== */
+.class-label,.section-kicker,.week-label,.field-label,.date-heading,.cal-dow span,.cal-detail-head{
+  text-transform:none;
+  letter-spacing:.01em;
+  font-weight:500;
+}
+.class-label{font-size:12px}
+.section-kicker,.week-label{font-size:12px}
+.field-label{font-size:12px}
+.date-heading{font-size:12px;letter-spacing:0}
+.cal-dow span{font-size:11px;letter-spacing:0}
+.week-count,.cal-num,.tab>span:last-child,#itemCount,.calendar-chip .day{font-variant-numeric:tabular-nums}
+
+.topbar{height:64px}
+.add-button,.submit-button,.cancel-button{border-radius:8px}
+.week-card{border-radius:16px}
+.deadline.deadline{border-radius:12px;border-left-width:0}
+.deadline.deadline .calendar-chip{border-radius:8px}
+.deadline .deadline-type{border-radius:6px}
+.dialog{border-radius:16px}
+.text-input{border-radius:8px}
+.page-footer{
+  height:auto;
+  justify-content:center;
+  margin-top:32px;
+  padding:20px 0 36px;
+  font-size:12px;
+  letter-spacing:0;
+}
+@media(max-width:650px){
+  .page-footer{padding:20px 0 96px}
+}
+
+/* Refined dark mode: quiet graphite chrome, crisp hairlines, no glows/blobs */
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --paper:#0e0f0d;
+  --surface:#151714;
+  --surface-2:#1d201b;
+  --ink:#ecede8;
+  --muted:#9fa398;
+  --line:rgba(236,237,232,0.08);
+  --green:#6bb88a;
+  --green-bg:rgba(107,184,138,0.12);
+  background:var(--paper);
+  color:var(--ink);
+}
+[data-theme=dark] body{
+  background:var(--paper);
+  color:var(--ink);
+}
+[data-theme=dark] .topbar,
+[data-theme=dark] .intro,
+[data-theme=dark] .toolbar,
+[data-theme=dark] .page-footer,
+[data-theme=dark] .dialog-actions{
+  border-color:var(--line);
+}
+[data-theme=dark] .brand{color:var(--ink)}
+[data-theme=dark] .brand-mark{
+  background:var(--surface-2);
+  color:var(--green);
+  border:1px solid var(--line);
+}
+[data-theme=dark] .live-dot{
+  background:var(--green);
+  box-shadow:none;
+}
+[data-theme=dark] .class-label,
+[data-theme=dark] .week-label,
+[data-theme=dark] .section-kicker,
+[data-theme=dark] .week-sub,
+[data-theme=dark] .week-count span,
+[data-theme=dark] .page-footer,
+[data-theme=dark] .date-heading,
+[data-theme=dark] .cal-legend,
+[data-theme=dark] .cal-num{
+  color:var(--muted);
+}
+[data-theme=dark] .theme-toggle,
+[data-theme=dark] .avatar{
+  background:var(--surface);
+  border:1px solid var(--line);
+  color:var(--ink);
+  transition:background-color .15s ease,border-color .15s ease;
+}
+[data-theme=dark] .theme-toggle:hover,
+[data-theme=dark] .avatar:hover{
+  background:var(--surface-2);
+  border-color:rgba(236,237,232,0.18);
+}
+
+/* Week card: flat surface step + hairline instead of gradient + heavy shadow */
+[data-theme=dark] .week-card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  box-shadow:none;
+}
+[data-theme=dark] .week-card>.cal{
+  background:none;
+  border-color:var(--line);
+}
+[data-theme=dark] .cal-btn{
+  border-color:var(--line);
+  color:var(--ink);
+  transition:background-color .15s ease,border-color .15s ease;
+}
+[data-theme=dark] .cal-btn:hover{
+  background:var(--surface-2);
+  border-color:rgba(236,237,232,0.18);
+}
+[data-theme=dark] .cal-day{
+  border-color:rgba(236,237,232,0.06);
+  transition:background-color .15s ease;
+}
+[data-theme=dark] button.cal-day:hover{
+  background:var(--surface-2);
+}
+[data-theme=dark] .cal-day.is-today .cal-num{
+  background:var(--ink);
+  color:var(--paper);
+}
+
+/* Primary action: calm off-white on obsidian, no drop shadow */
+[data-theme=dark] .add-button,
+[data-theme=dark] .submit-button{
+  background:var(--ink);
+  color:var(--paper);
+  box-shadow:none;
+  transition:background-color .15s ease;
+}
+[data-theme=dark] .add-button:hover,
+[data-theme=dark] .submit-button:hover{
+  background:#ffffff;
+}
+[data-theme=dark] .add-button kbd{
+  color:var(--paper);
+  border-color:rgba(14,15,13,0.28);
+}
+
+/* Tabs */
+[data-theme=dark] .tab{
+  color:var(--muted);
+  transition:color .15s ease;
+}
+[data-theme=dark] .tab:hover{color:var(--ink)}
+[data-theme=dark] .tab.active{color:var(--ink)}
+[data-theme=dark] .tab.active:after{background:var(--ink)}
+[data-theme=dark] .tab>span:last-child{color:#6f7468}
+
+/* Deadline cards: balanced contrast, no drop shadow or lift jump */
+[data-theme=dark] .deadline.submission{--type:#266946}
+[data-theme=dark] .deadline.tutorial{--type:#d4b13f}
+[data-theme=dark] .deadline.ise{--type:#e07f1a}
+[data-theme=dark] .deadline.exam{--type:#9e242c}
+[data-theme=dark] .deadline,
+[data-theme=dark] .deadline:hover{
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08);
+  transform:none;
+  transition:filter .15s ease;
+}
+[data-theme=dark] .deadline:hover{filter:brightness(1.06)}
+
+/* Dialogs & inputs */
+[data-theme=dark] .dialog{
+  background:var(--surface);
+  border:1px solid var(--line);
+  box-shadow:0 24px 64px rgba(0,0,0,0.65);
+}
+[data-theme=dark] .dialog::backdrop{
+  background:rgba(0,0,0,0.7);
+  backdrop-filter:blur(4px);
+}
+[data-theme=dark] .text-input{
+  background:var(--paper);
+  border:1px solid var(--line);
+  color:var(--ink);
+}
+[data-theme=dark] .text-input:focus{
+  border-color:var(--green);
+  box-shadow:0 0 0 3px rgba(107,184,138,0.18);
+}
+[data-theme=dark] .board-tabs{
+  background:var(--paper);
+  border:1px solid var(--line);
+}
+[data-theme=dark] .board-tab.active{
+  background:var(--surface-2);
+  color:var(--ink);
+  box-shadow:none;
+}
+[data-theme=dark] .google-button{
+  background:var(--surface-2);
+  border:1px solid var(--line);
+  color:var(--ink);
+}
+[data-theme=dark] .google-button:hover{
+  background:#252922;
+}
+[data-theme=dark] .notification-settings{
+  background:var(--surface-2);
+  border:1px solid var(--line);
+}
