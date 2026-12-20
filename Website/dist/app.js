@@ -180,8 +180,8 @@ function render() {
   const base = state.calDay ? state.items.filter((item) => item.date === state.calDay && isVisible(item)) : upcomingItems();
   const items = base.filter((item) => state.filter === 'all' || item.type === state.filter).slice().sort((a, b) => a.date.localeCompare(b.date) || typeRank(calendarKind(a)) - typeRank(calendarKind(b)) || a.title.localeCompare(b.title));
   if (!items.length) {
-    const copy = state.calDay ? 'Nothing is due on this day. Tap the date again or “Show all” to see everything.' : state.db && !state.authUser ? 'Sign in with Google (top right) to see your class board.' : state.filter === 'all' ? 'Add a deadline and your class will see what’s coming up.' : 'There’s nothing here yet. Add one when it comes up.';
-    listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">Nothing on the board yet.</div><div class="empty-copy">${copy}</div></div>`;
+    const copy = state.calDay ? 'Tap the date again or “Show all” to see everything.' : state.db && !state.authUser ? 'Sign in with Google (top right) to see your class board.' : state.filter === 'all' ? 'Add a deadline and your class will see what’s coming up.' : 'There’s nothing here yet. Add one when it comes up.';
+    listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">＋</div><div class="empty-title">${state.calDay ? 'Nothing due this day.' : 'Nothing on the board yet.'}</div><div class="empty-copy">${copy}</div></div>`;
     return;
   }
   const groups = new Map();

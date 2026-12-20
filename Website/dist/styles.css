@@ -832,3 +832,33 @@ html,body{
     to{opacity:1;transform:translateY(0) scale(1)}
   }
 }
+
+/* ---- Calendar polish (clean, borderless day grid; works in light + dark) ---- */
+html body .week-card .cal-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 10px;margin-bottom:8px}
+html body .week-card .cal-month{font-size:16px!important;line-height:1.2;white-space:nowrap;letter-spacing:-.3px}
+html body .week-card .cal-nav{display:flex;align-items:center;gap:6px;margin-left:auto}
+html body .week-card .cal-btn{height:30px!important;padding:0 10px!important;font-size:12px!important;font-weight:600;white-space:nowrap;border-radius:999px!important}
+html body .week-card .cal-arrow{width:30px;padding:0!important;border-radius:50%!important;font-size:16px!important}
+html body .week-card .cal-legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 10px!important;font-size:11px!important}
+html body .week-card .cal-legend i{width:7px!important;height:7px!important}
+html body .week-card .cal-dow,html body .week-card .cal-days{gap:2px!important}
+html body .week-card .cal-dow{margin-bottom:2px!important}
+html body .week-card .cal-dow span{font-size:10px!important;font-weight:600;letter-spacing:.2px!important;opacity:.85}
+html body .week-card .cal-day{min-height:44px!important;padding:5px 0 4px!important;gap:3px!important;align-items:center!important;justify-content:flex-start;border:0!important;border-radius:12px!important;background:transparent!important;box-shadow:none!important}
+html body .week-card .cal-day.cal-empty{visibility:hidden}
+html body .week-card button.cal-day:hover{background:rgba(0,0,0,.07)!important}
+html[data-theme=dark] body .week-card button.cal-day:hover{background:rgba(255,255,255,.08)!important}
+html body .week-card button.cal-day:active{background:rgba(0,0,0,.12)!important}
+html[data-theme=dark] body .week-card button.cal-day:active{background:rgba(255,255,255,.14)!important}
+html body .week-card .cal-day.is-selected{background:rgba(0,0,0,.13)!important}
+html[data-theme=dark] body .week-card .cal-day.is-selected{background:rgba(255,255,255,.14)!important}
+html body .week-card button.cal-day:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)!important}
+html body .week-card button.cal-day:active{background:color-mix(in srgb,var(--ink) 12%,transparent)!important}
+html body .week-card .cal-day.is-selected{background:color-mix(in srgb,var(--ink) 13%,transparent)!important;box-shadow:none!important}
+html body .week-card .cal-num{display:grid;place-items:center;width:26px;height:26px;font-size:13px!important;font-weight:600;border-radius:50%}
+html body .week-card .cal-day.is-today .cal-num{width:26px!important;height:26px!important;font-size:13px!important}
+html body .week-card .cal-pills{display:flex;flex-direction:row!important;flex-wrap:nowrap;justify-content:center;align-items:center;gap:3px!important;height:6px}
+html body .week-card .cal-pill{width:6px!important;height:6px!important}
+@media(max-width:860px){
+  html body .week-card>.cal{margin-top:20px!important;padding-top:16px!important;border-top:1px solid var(--line)!important}
+}
