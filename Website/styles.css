@@ -529,22 +529,54 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 }
 
 /* Refined dark mode: quiet graphite chrome, crisp hairlines, no glows/blobs */
+:root{
+  --ease:cubic-bezier(0.22,1,0.36,1);
+  --t-fast:160ms;
+  --t-med:260ms;
+}
 :root[data-theme=dark]{
   color-scheme:dark;
-  --paper:#0e0f0d;
-  --surface:#151714;
-  --surface-2:#1d201b;
-  --ink:#ecede8;
-  --muted:#9fa398;
-  --line:rgba(236,237,232,0.08);
+  --paper:#0f100e;
+  --surface:#161815;
+  --surface-2:#1f221e;
+  --ink:#ededeb;
+  --ink-2:#a8aba4;
+  --muted:#767970;
+  --line:rgba(237,237,235,0.08);
+  --line-strong:rgba(237,237,235,0.16);
   --green:#6bb88a;
   --green-bg:rgba(107,184,138,0.12);
   background:var(--paper);
   color:var(--ink);
 }
-[data-theme=dark] body{
+[data-theme=dark] html,
+[data-theme=dark] body,
+[data-theme=dark] .shell{
   background:var(--paper);
+  background-image:none;
   color:var(--ink);
+}
+[data-theme=dark] .brand{
+  color:var(--ink);
+  font-weight:600;
+  letter-spacing:-0.03em;
+}
+[data-theme=dark] .section-top h2,
+[data-theme=dark] .cal-month,
+[data-theme=dark] .dialog-head h2,
+[data-theme=dark] .empty-title{
+  color:var(--ink);
+  font-weight:600;
+  letter-spacing:-0.025em;
+}
+[data-theme=dark] .week-count{
+  color:var(--ink);
+  font-weight:600;
+  letter-spacing:-0.04em;
+}
+[data-theme=dark] .week-count span{
+  color:var(--ink-2);
+  font-weight:400;
 }
 [data-theme=dark] .topbar,
 [data-theme=dark] .intro,
@@ -553,7 +585,6 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 [data-theme=dark] .dialog-actions{
   border-color:var(--line);
 }
-[data-theme=dark] .brand{color:var(--ink)}
 [data-theme=dark] .brand-mark{
   background:var(--surface-2);
   color:var(--green);
@@ -567,11 +598,21 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 [data-theme=dark] .week-label,
 [data-theme=dark] .section-kicker,
 [data-theme=dark] .week-sub,
-[data-theme=dark] .week-count span,
-[data-theme=dark] .page-footer,
 [data-theme=dark] .date-heading,
 [data-theme=dark] .cal-legend,
-[data-theme=dark] .cal-num{
+[data-theme=dark] .cal-num,
+[data-theme=dark] .field-label,
+[data-theme=dark] .signed-account,
+[data-theme=dark] .login-note,
+[data-theme=dark] .current-roll,
+[data-theme=dark] .dialog-description{
+  color:var(--ink-2);
+}
+[data-theme=dark] .page-footer,
+[data-theme=dark] .empty-copy,
+[data-theme=dark] .cal-dow span,
+[data-theme=dark] .tab>span:last-child,
+[data-theme=dark] .section-top h2 span{
   color:var(--muted);
 }
 [data-theme=dark] .theme-toggle,
@@ -579,12 +620,12 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
   background:var(--surface);
   border:1px solid var(--line);
   color:var(--ink);
-  transition:background-color .15s ease,border-color .15s ease;
+  transition:background-color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
 }
 [data-theme=dark] .theme-toggle:hover,
 [data-theme=dark] .avatar:hover{
   background:var(--surface-2);
-  border-color:rgba(236,237,232,0.18);
+  border-color:var(--line-strong);
 }
 
 /* Week card: flat surface step + hairline instead of gradient + heavy shadow */
@@ -600,15 +641,15 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 [data-theme=dark] .cal-btn{
   border-color:var(--line);
   color:var(--ink);
-  transition:background-color .15s ease,border-color .15s ease;
+  transition:background-color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
 }
 [data-theme=dark] .cal-btn:hover{
   background:var(--surface-2);
-  border-color:rgba(236,237,232,0.18);
+  border-color:var(--line-strong);
 }
 [data-theme=dark] .cal-day{
-  border-color:rgba(236,237,232,0.06);
-  transition:background-color .15s ease;
+  border-color:rgba(237,237,235,0.06);
+  transition:background-color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
 }
 [data-theme=dark] button.cal-day:hover{
   background:var(--surface-2);
@@ -624,28 +665,34 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
   background:var(--ink);
   color:var(--paper);
   box-shadow:none;
-  transition:background-color .15s ease;
+  transition:background-color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease);
 }
 [data-theme=dark] .add-button:hover,
 [data-theme=dark] .submit-button:hover{
   background:#ffffff;
 }
+[data-theme=dark] .add-button:active,
+[data-theme=dark] .submit-button:active,
+[data-theme=dark] .cal-btn:active,
+[data-theme=dark] .theme-toggle:active,
+[data-theme=dark] .avatar:active{
+  transform:scale(0.97);
+}
 [data-theme=dark] .add-button kbd{
   color:var(--paper);
-  border-color:rgba(14,15,13,0.28);
+  border-color:rgba(15,16,14,0.28);
 }
 
 /* Tabs */
 [data-theme=dark] .tab{
-  color:var(--muted);
-  transition:color .15s ease;
+  color:var(--ink-2);
+  transition:color var(--t-fast) var(--ease);
 }
 [data-theme=dark] .tab:hover{color:var(--ink)}
-[data-theme=dark] .tab.active{color:var(--ink)}
+[data-theme=dark] .tab.active{color:var(--ink);font-weight:500}
 [data-theme=dark] .tab.active:after{background:var(--ink)}
-[data-theme=dark] .tab>span:last-child{color:#6f7468}
 
-/* Deadline cards: balanced contrast, no drop shadow or lift jump */
+/* Deadline cards: balanced contrast, smooth feedback */
 [data-theme=dark] .deadline.submission{--type:#266946}
 [data-theme=dark] .deadline.tutorial{--type:#d4b13f}
 [data-theme=dark] .deadline.ise{--type:#e07f1a}
@@ -654,9 +701,10 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 [data-theme=dark] .deadline:hover{
   box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08);
   transform:none;
-  transition:filter .15s ease;
+  transition:filter var(--t-fast) var(--ease),transform var(--t-fast) var(--ease);
 }
 [data-theme=dark] .deadline:hover{filter:brightness(1.06)}
+[data-theme=dark] .deadline:active{transform:scale(0.992)}
 
 /* Dialogs & inputs */
 [data-theme=dark] .dialog{
@@ -665,21 +713,26 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
   box-shadow:0 24px 64px rgba(0,0,0,0.65);
 }
 [data-theme=dark] .dialog::backdrop{
-  background:rgba(0,0,0,0.7);
+  background:rgba(0,0,0,0.72);
   backdrop-filter:blur(4px);
 }
 [data-theme=dark] .text-input{
   background:var(--paper);
   border:1px solid var(--line);
   color:var(--ink);
+  transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
 }
 [data-theme=dark] .text-input:focus{
   border-color:var(--green);
   box-shadow:0 0 0 3px rgba(107,184,138,0.18);
 }
+[data-theme=dark] .text-input::placeholder{color:var(--muted)}
 [data-theme=dark] .board-tabs{
   background:var(--paper);
   border:1px solid var(--line);
+}
+[data-theme=dark] .board-tab{
+  transition:background-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
 }
 [data-theme=dark] .board-tab.active{
   background:var(--surface-2);
@@ -690,11 +743,42 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
   background:var(--surface-2);
   border:1px solid var(--line);
   color:var(--ink);
+  transition:background-color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease);
 }
 [data-theme=dark] .google-button:hover{
   background:#252922;
+  border-color:var(--line-strong);
 }
 [data-theme=dark] .notification-settings{
   background:var(--surface-2);
   border:1px solid var(--line);
+}
+
+/* Smooth theme & toast transitions */
+html,body{
+  transition:background-color var(--t-med) var(--ease),color var(--t-med) var(--ease);
+}
+.toast{
+  transition:transform var(--t-med) var(--ease),opacity var(--t-med) var(--ease);
+}
+
+/* Restrained entrance & dialog motion */
+@media(prefers-reduced-motion:no-preference){
+  .intro,.content{
+    animation:cw-enter 380ms var(--ease) both;
+  }
+  .content{
+    animation-delay:60ms;
+  }
+  dialog[open]{
+    animation:cw-dialog-in 220ms var(--ease) both;
+  }
+  @keyframes cw-enter{
+    from{opacity:0;transform:translateY(8px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  @keyframes cw-dialog-in{
+    from{opacity:0;transform:translateY(10px) scale(0.985)}
+    to{opacity:1;transform:translateY(0) scale(1)}
+  }
 }
