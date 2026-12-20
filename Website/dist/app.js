@@ -365,7 +365,15 @@ function showAdminState() {
 function showProfileTab(name) {
   state.profileTab = name;
   document.querySelectorAll('[data-profile-tab]').forEach((button) => { const active = button.dataset.profileTab === name; button.classList.toggle('active', active); button.setAttribute('aria-selected', String(active)); });
-  document.querySelectorAll('[data-profile-pane]').forEach((pane) => pane.classList.toggle('hidden', pane.dataset.profilePane !== name));
+  const tabNames = ['profile', 'settings', 'admin'];
+  const tabsEl = document.querySelector('.profile-tabs');
+  if (tabsEl) tabsEl.style.setProperty('--i', Math.max(0, tabNames.indexOf(name)));
+  document.querySelectorAll('[data-profile-pane]').forEach((pane) => {
+    const show = pane.dataset.profilePane === name;
+    const wasHidden = pane.classList.contains('hidden');
+    pane.classList.toggle('hidden', !show);
+    if (show && wasHidden) { pane.classList.remove('pane-enter'); void pane.offsetWidth; pane.classList.add('pane-enter'); }
+  });
   updateProfileFooter();
   if (name === 'admin') loadAdmins();
 }
@@ -758,14 +766,8 @@ document.addEventListener('visibilitychange', refreshNativeRemindersOnResume);
 window.addEventListener('focus', refreshNativeRemindersOnResume);
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  $('#themeBtn').textContent = theme === 'dark' ? '☀ Light' : '☾ Dark';
   syncThemeChoice();
   $('meta[name="theme-color"]').content = theme === 'dark' ? '#12130f' : '#fafaf9';
 }
-$('#themeBtn').addEventListener('click', () => {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('classwork.theme', theme);
-  applyTheme(theme);
-});
 applyTheme(document.documentElement.dataset.theme || 'light');
 initialize();

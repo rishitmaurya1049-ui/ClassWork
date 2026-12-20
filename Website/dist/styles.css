@@ -862,3 +862,40 @@ html body .week-card .cal-pill{width:6px!important;height:6px!important}
 @media(max-width:860px){
   html body .week-card>.cal{margin-top:20px!important;padding-top:16px!important;border-top:1px solid var(--line)!important}
 }
+html body .week-card .cal-nav{gap:4px}
+html body .week-card .cal-btn{height:28px!important;padding:0 8px!important;font-size:11.5px!important}
+html body .week-card .cal-arrow{width:28px;padding:0!important}
+html body .week-card .cal-month{font-size:15px!important}
+
+/* ---- Account dialog: sliding tab pill, smooth pane + dialog motion ---- */
+.profile-tabs{position:relative;gap:4px}
+.profile-tabs::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 16px) / 3);border-radius:6px;background:#fff;box-shadow:0 1px 3px #24251f22;transform:translateX(calc(var(--i,0) * (100% + 4px)));transition:transform .32s cubic-bezier(.22,1,.36,1)}
+[data-theme=dark] .profile-tabs::before{background:#3a3d34;box-shadow:0 1px 3px #0008}
+.profile-tabs .board-tab,[data-theme=dark] .profile-tabs .board-tab.active,.profile-tabs .board-tab.active{position:relative;z-index:1;background:transparent!important;box-shadow:none!important;transition:color .25s ease}
+.profile-tabs .board-tab:active{transform:scale(.97)}
+.theme-choice{transition:border-color .2s ease,background-color .2s ease,box-shadow .2s ease,transform .15s ease}
+.theme-choice:active{transform:scale(.98)}
+@keyframes paneIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+[data-profile-pane].pane-enter{animation:paneIn .3s cubic-bezier(.22,1,.36,1) both}
+@keyframes dialogIn{from{opacity:0;transform:translateY(22px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes backdropIn{from{opacity:0}to{opacity:1}}
+#loginDialog[open]{animation:dialogIn .34s cubic-bezier(.22,1,.36,1)}
+#loginDialog[open]::backdrop{animation:backdropIn .3s ease}
+@media(prefers-reduced-motion:reduce){
+  .profile-tabs::before{transition:none}
+  [data-profile-pane].pane-enter,#loginDialog[open],#loginDialog[open]::backdrop{animation:none}
+}
+
+/* ---- Reminder controls: tidy time row + clear full-width actions ---- */
+.notification-settings .reminder-time-row{display:flex!important;align-items:stretch!important;gap:10px!important}
+.notification-settings .reminder-time-input{flex:1 1 auto;width:auto!important;min-width:0;height:46px!important;margin:0!important}
+.notification-settings .reminder-save-button{flex:0 0 auto;height:46px!important;padding:0 20px!important;border-radius:10px!important;font-weight:600;white-space:nowrap;transition:background-color .2s ease,transform .15s ease}
+.notification-settings .reminder-save-button:active{transform:scale(.97)}
+.notification-settings .host-action{display:flex!important;align-items:center;justify-content:space-between;width:100%;margin-top:10px!important;padding:13px 14px!important;border:1px solid var(--line)!important;border-radius:10px;background:transparent;text-align:left;font-size:13px!important;transition:background-color .2s ease,transform .15s ease}
+.notification-settings .host-action.hidden{display:none!important}
+.notification-settings .host-action:active{transform:scale(.985)}
+.notification-settings .host-action:hover{background:rgba(127,127,127,.08)}
+.notification-settings #enableReminders{margin-top:16px!important}
+.notification-settings .reminder-time-row{margin-top:14px!important}
+.notification-settings .reminder-time-label+.reminder-time-row{margin-top:0!important}
+.notification-settings .host-action,.notification-settings .reminder-save-button{font-family:'DM Sans',sans-serif!important}
